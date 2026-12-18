@@ -22,7 +22,7 @@ uses the design doc's own original name, Inkline Siege.
   editor scripts. Only one Unity can have the project open at a time.
 
 ## Git workflow (same rule as DevWorld)
-- Repo: github.com/SHYGUY123D/InklineSiege (private). Branches: `dev` (default) and `master` (stable).
+- Repo: github.com/SHYGUY123D/CartoonWars (private; renamed from InklineSiege on 2026-12-18 at Andrew's request — game title in Unity is still Inkline Siege). Branches: `dev` (default) and `master` (stable).
 - Build and test locally → push to `dev` only after Andrew tests it and says it works → `dev` into `master` when all good.
 
 ## Folder layout (Assets/) — grouped by feature
