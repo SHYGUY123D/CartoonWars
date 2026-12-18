@@ -1,0 +1,7 @@
+{
+  "id": "doodle_hound", "family": "beast", "role": "dps", "body": "quadruped", "color": "#111111", "height": 0.9, "unlockStage": 3,
+  "forms": [
+    { "form": "t1", "name": "Doodle Hound", "hp": 55, "atk": 8, "atkSpeed": 1.6, "range": 30, "move": 120,
+      "armor": 0, "armorClass": "beast", "dmgType": "slash", "ink": 40, "cooldown": 1.5, "pop": 1 }
+  ]
+}

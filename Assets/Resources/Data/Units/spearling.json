@@ -1,0 +1,7 @@
+{
+  "id": "spearling", "family": "infantry", "role": "frontline", "body": "biped", "color": "#111111", "height": 1.05, "unlockStage": 5,
+  "forms": [
+    { "form": "t1", "name": "Spearling", "hp": 140, "atk": 11, "atkSpeed": 0.9, "range": 60, "move": 55,
+      "armor": 3, "armorClass": "light", "dmgType": "pierce", "ink": 70, "cooldown": 2.5, "pop": 1 }
+  ]
+}

@@ -1,0 +1,639 @@
+Inkline Siege — Game Design Document v0.1
+Dec 18, 2026 · @Donny
+Overview
+Inkline Siege is a 2D side-scrolling lane-defense game. You send stick-figure units from your castle to break the enemy castle, and you grow 20 unique units through levels, skill trees and three evolutions. It is a spiritual successor to the 2009–2010 mobile lane-war games, with original characters, art and story.
+Pitch: The Ink Tribe, drawn in black and white, fights back against the Smudge Legion, a horde of corrupted color. Every unit you send out starts as a scribble and can evolve into a legend.
+Platform for v1: PC (Windows) first, built so it can be ported to mobile later. Landscape, 16:9, playable with mouse or touch.
+Design pillars
+Simple to play, deep to build. A battle uses one lane, one resource and a row of unit buttons. The depth lives in which units you bring, how you level them and which evolution branch you pick.
+Every unit has a story arc. Each of the 20 units grows from Tier I to a final form, and the change is visible: new silhouette, new weapon, new attack.
+Losing still pays. Every battle gives gold and XP, so a failed run still moves you forward.
+No energy timers. Players can replay as much as they want. This answers the main complaint about later games in the genre.
+Core loop
+Pick a stage on the campaign map.
+Choose a loadout: 8 unit slots plus 2 hero spells.
+Fight: spend Ink to spawn units, aim the castle Quill Launcher, and break the enemy castle before yours falls.
+Earn gold, unit XP and Essence (the evolution material).
+Upgrade: level units, spend skill points, evolve, upgrade the castle.
+Push to a harder stage or replay one to farm.
+Battle mechanics
+A battle takes place on one horizontal lane about 3 screens wide. Your castle is on the left and the enemy castle is on the right. You win by bringing the enemy castle’s HP to 0, and you lose if yours hits 0. A typical battle runs 2–5 minutes.
+The lane
+The camera pans left and right by drag, edge-scroll or arrow keys, plus a minimap strip at the top.
+Ground units walk the lane. Air units fly at a higher lane height and can only be hit by units tagged Anti-Air or Ranged.
+Units stop and fight the first enemy in their attack range. Melee units block the lane, and ranged units fire over allies.
+Ink (in-battle resource)
+Ink fills over time. Base rate is 10 Ink/sec, base cap is 300.
+Ink Well upgrades during a battle (6 levels) raise the rate and cap. Each upgrade costs more Ink than the last, which creates the core tradeoff of spending on units now or on the economy for later.
+Each unit has an Ink cost and a cooldown before it can be spawned again.
+Castle and Quill Launcher
+The castle has HP and armor, both upgraded outside battle.
+The Quill Launcher is a manual cannon on the castle. You drag to aim an arc, release to fire, and it reloads every 1.5 sec. It hits ground and air. It keeps players active during slow moments and saves a collapsing lane.
+Late upgrades unlock alternate Launcher ammo: Splatter (area damage), Piercer (passes through 3 enemies) and Freeze Ink (slows).
+Hero spells
+You bring 2 per battle. Each has a long cooldown (40–90 sec). Examples:
+Spell
+Effect
+Cooldown
+Ink Storm
+Rain of ink drops across 1 screen
+60 sec
+Rally Cry
+Allies +30% attack speed for 8 sec
+75 sec
+Eraser
+Deletes the frontmost non-boss enemy
+90 sec
+Redraw
+Revives the last 3 fallen allies at 50% HP
+90 sec
+Blot Wall
+Wall in the lane that blocks enemies for 6 sec
+45 sec
+Spawning and the loadout
+8 unit slots, shown as a button bar at the bottom of the screen. Each button shows the Ink cost and a cooldown sweep.
+Population cap: 40 units on the field. Big units count as 2–5 slots, which keeps spam from replacing strategy.
+Speed toggle (1x/2x) and an Auto-spawn option for farming cleared stages.
+Damage model
+Damage = Attack × type multiplier − target Armor, with a minimum of 10% of Attack. There are three damage types, used for a light rock-paper-scissors:
+Damage type
+Strong vs (1.5×)
+Weak vs (0.75×)
+Slash
+Light armor
+Heavy armor
+Pierce
+Air, Beast
+Construct
+Blast
+Heavy armor, Construct
+Air
+Armor classes are Light, Heavy, Beast, Construct and Air (air units only).
+Unit system
+Every unit follows the same growth path. It levels from 1 to 30, evolves at levels 10 and 20, and at level 20 the player picks one of two final forms. That gives each unit 4 forms, so 80 forms across the roster, all built from one shared rule set.
+Unit stats
+Stat
+What it does
+HP
+Damage it can take
+Attack
+Damage per hit
+Attack speed
+Hits per second
+Range
+Distance in px at which it starts attacking (melee about 40, ranged 250–600)
+Move speed
+Lane speed in px/sec
+Armor
+Flat damage reduction, plus an armor class (Light, Heavy, Beast, Construct, Air)
+Damage type
+Slash, Pierce or Blast
+Ink cost
+Cost to spawn
+Cooldown
+Seconds before it can be spawned again
+Pop
+Population slots it uses (1–5)
+Leveling
+Units earn XP from every battle they were in the loadout for. Win or lose, they get 100%, 60% if you lost.
+Units can also be leveled with gold: cost = 50 × level².
+Each level adds 6% to base HP and Attack (multiplicative per tier) and gives 1 skill point.
+Level caps: Tier I caps at 10, Tier II at 20, Tier III at 30. A unit at its cap has to evolve to keep leveling.
+Evolution
+Evolution
+Requires
+What changes
+Tier I → Tier II
+Level 10, 20 Essence, 2,000 gold
+New sprite, all base stats ×1.4, unlocks a signature ability
+Tier II → Tier III (A or B)
+Level 20, 60 Essence, 1 Prism of that unit’s family, 10,000 gold
+Player picks a branch. New sprite, stats ×1.5 with a branch-specific profile, unlocks the branch ability
+Level 30 capstone
+Level 30
+Unlocks the branch’s capstone passive
+Changing your branch choice later costs 5,000 gold and refunds all skill points. It is cheap on purpose so players experiment.
+Essence drops from every battle. Prisms come from boss stages and the weekly challenge, and there is one Prism type per unit family (Infantry, Ranged, Beast, Arcane, Siege).
+Skill tree structure (same for every unit)
+Every unit has a small tree of 4 parts. Units earn 29 skill points over 30 levels, which is not enough to max everything, so two players with the same unit end up with different builds.
+Core track (always open): 3 stat nodes with 5 ranks each, 1 point per rank. These are Power (+4% Attack per rank), Grit (+5% HP per rank) and Haste (+4% attack speed per rank).
+Tier II signature node (unlocks at evolution 1): the unit’s signature ability, with 3 upgrade ranks costing 2 points each.
+Branch nodes (unlock at evolution 2): 2 nodes for the chosen branch, with 3 ranks each costing 1 point.
+Capstone (level 30): free, and defined per branch.
+Point budget: core 15 + signature 6 + branch 6 = 27 points to max. The player has 29 points, so the extra points are spare. Tuning note: if maxing everything feels too easy, raise signature ranks to 3 points each.
+unit growth path · Scribbler as the example
+All 20 units follow this shape. Only the names, abilities and stat profiles change, which is what lets the whole roster live in data files.
+Unit roles
+Each unit gets one role tag that the loadout screen filters by: Frontline (tanky, blocks the lane), DPS (melee damage), Ranged, Anti-Air, Support (heals or buffs), Siege (hits castles hard) and Air.
+Unit roster
+The roster has 20 units in 5 families of 4, unlocked across the campaign. Each line below reads Tier I → Tier II → the two Tier III branches. The ability in brackets is what that form unlocks. All numbers are Tier I, level 1 starting values for tuning.
+Base stats (Tier I, level 1)
+#
+Unit
+Role
+Dmg
+HP
+Atk
+Atk/s
+Range
+Ink
+Pop
+Unlocks
+1
+Scribbler
+Frontline
+Slash
+120
+12
+1.0
+40
+50
+1
+Start
+2
+Pencil Archer
+Ranged / AA
+Pierce
+60
+10
+0.9
+300
+75
+1
+Start
+3
+Doodle Hound
+DPS
+Slash
+55
+8
+1.6
+30
+40
+1
+Stage 3
+4
+Spearling
+Frontline
+Pierce
+140
+11
+0.9
+60
+70
+1
+Stage 5
+5
+Slinger
+Ranged
+Blast
+50
+14
+0.7
+260
+60
+1
+Stage 7
+6
+Ink Healer
+Support
+—
+70
+6 heal
+0.8
+220
+100
+1
+Stage 9
+7
+Brute
+DPS
+Blast
+260
+28
+0.6
+45
+120
+2
+Stage 12
+8
+Paper Crane
+Air
+Pierce
+70
+13
+1.0
+120
+90
+1
+Stage 14
+9
+Crossbow Guard
+Anti-Air
+Pierce
+110
+16
+0.8
+340
+100
+1
+Stage 16
+10
+Ink Boar
+Frontline
+Blast
+300
+18
+0.7
+40
+130
+2
+Stage 18
+11
+Shade
+DPS
+Slash
+80
+22
+1.3
+35
+110
+1
+Stage 20 (boss)
+12
+Hex Doodler
+Support
+Pierce
+75
+8
+0.8
+260
+120
+1
+Stage 22
+13
+Catapult
+Siege
+Blast
+180
+60
+0.25
+550
+200
+3
+Stage 25
+14
+Spark Mage
+Ranged
+Blast
+65
+26
+0.5
+280
+150
+1
+Stage 28
+15
+Inkslinger Gunner
+Ranged
+Pierce
+90
+7
+2.5
+280
+140
+1
+Stage 30
+16
+Battering Ram
+Siege
+Blast
+600
+80
+0.3
+30
+180
+3
+Stage 33
+17
+Golem Summoner
+Support
+—
+90
+10
+0.6
+240
+180
+2
+Stage 36
+18
+Rhino Rider
+Frontline
+Blast
+700
+35
+0.6
+50
+220
+3
+Stage 40 (boss)
+19
+Ink Tank
+Siege
+Blast
+900
+70
+0.4
+380
+300
+4
+Stage 45
+20
+Sky Zeppelin
+Air / Siege
+Blast
+1,000
+120
+0.2
+60 (bombs below)
+350
+5
+Stage 50 (boss)
+Infantry family (Prism: Iron Prism)
+Tier I
+Tier II [signature]
+Tier III-A [ability] — capstone
+Tier III-B [ability] — capstone
+Scribbler
+Inkblade Knight [Parry: blocks 1 hit every 6 sec]
+Bastion Paladin [Shield Wall: allies behind take −20% damage] — Last Stand: survives a lethal hit at 1 HP for 3 sec
+Blade Duelist [Riposte: a parried hit triggers a 3× counter] — Flourish: every 5th hit strikes all enemies in range
+Spearling
+Pike Sentinel [Brace: first enemy it touches takes 2× damage and is knocked back]
+Phalanx Captain [Formation: infantry within 150 px get +25% Armor] — Unbreakable: immune to knockback and stun
+Javelin Dancer [Opening Throw: throws 3 javelins at 220 px before engaging] — Skewer: javelins pierce 2 enemies
+Brute
+Ink Smasher [Ground Slam: area hit every 8 sec]
+Titan Breaker [Quake: Slam stuns for 1 sec] — Aftershock: a second Slam 1 sec later at 50%
+Berserker [Rage: +1% attack speed per 1% HP lost] — Bloodlust: heals 10% of damage dealt
+Shade
+Nightquill [Dash: on spawn, leaps past the frontline to the nearest ranged enemy]
+Phantom [Vanish: invisible for its first 3 sec, first hit crits 3×] — Afterimage: re-vanishes after each kill
+Reaper [Execute: instantly kills non-boss enemies under 15% HP] — Harvest: each execute gives +5 Ink
+Ranged family (Prism: Feather Prism)
+Tier I
+Tier II [signature]
+Tier III-A [ability] — capstone
+Tier III-B [ability] — capstone
+Pencil Archer
+Longbow Scout [Volley: 3 arrows every 8 sec]
+Sharpshooter [Eagle Eye: range 600, +50% crit vs Heavy] — Headshot: 10% chance of 5× damage
+Storm Archer [Chain Arrow: arrows bounce to 2 more targets] — Tempest: Volley becomes 9 arrows
+Slinger
+Grenadier [Ink Bomb: 60 px splash]
+Mortar Monk [Long Arc: range 480, bombs ignore the frontline] — Cluster: bombs split into 3
+Firebrand [Burn: hits leave 4 sec of burn damage] — Wildfire: burn spreads on death
+Crossbow Guard
+Ballista Warden [Skypiercer: +100% damage vs Air]
+Flak Marshal [Air Burst: AoE explosions vs air groups] — No-Fly Zone: air enemies in range move 40% slower
+Siege Hunter [Breacher: +80% vs Construct and castles] — Sunder: hits remove 5 Armor (stacks)
+Inkslinger Gunner
+Gatling Scrawler [Spin-Up: attack speed ramps to 2× over 4 sec]
+Minigun Ace [Overdrive: ramps to 3× and never slows] — Suppress: targets deal −20% damage
+Rail Gunner [Rail Shot: every 6 sec a line shot pierces the whole lane] — Overcharge: Rail Shot every 3 sec
+Beast family (Prism: Fang Prism)
+Tier I
+Tier II [signature]
+Tier III-A [ability] — capstone
+Tier III-B [ability] — capstone
+Doodle Hound
+Warhound [Pack: +10% Attack per nearby Hound, up to 5]
+Alpha Wolf [Howl: all Beasts +20% move and attack speed for 6 sec] — Leader: Pack bonus has no cap
+Hellhound [Burning Bite: bites burn for 3 sec] — Inferno Pack: allied Hounds also burn
+Ink Boar
+War Boar [Charge: first hit knocks the target back 100 px]
+Iron Tusk [Hide: +60% Armor, taunts enemies within 100 px] — Bulwark: reflects 15% of melee damage
+Stampede Lord [Rampage: Charge repeats every 10 sec] — Trample: Charge hits everything in its path
+Paper Crane
+Origami Hawk [Dive Bomb: swoops on a ground target for 3× damage every 10 sec]
+Thunder Roc [Storm Wings: dives drop a lightning AoE] — Static: hits slow by 20%
+Phoenix Fold [Rebirth: revives once at full HP] — Ashfall: its death and rebirth burn nearby enemies
+Rhino Rider
+Armored Rhino [Trample: damages every enemy it walks through]
+Juggernaut [Unstoppable: immune to stun, slow, knockback] — Colossus: +50% HP
+Warbeast Chief [Axe Rider: the rider throws axes at 250 px while the rhino fights] — War Drums: nearby Beasts +15% Attack
+Arcane family (Prism: Ink Prism)
+Tier I
+Tier II [signature]
+Tier III-A [ability] — capstone
+Tier III-B [ability] — capstone
+Ink Healer
+Cleric of Lines [Mend: big heal on the lowest-HP ally every 5 sec]
+High Priest [Sanctuary: area heal plus debuff cleanse] — Resurrection: revives 1 fallen ally every 30 sec
+Battle Chaplain [Zeal: healed allies get +20% Attack for 5 sec] — Crusade: Chaplain gains melee attack and armor
+Hex Doodler
+Hexweaver [Curse: target loses 25% Armor for 6 sec]
+Plague Scribe [Contagion: curses jump to 2 nearby enemies] — Wither: cursed enemies take damage over time
+Chronomancer [Slow Time: area slow 40% for 4 sec] — Stasis: freezes the frontmost enemy for 2 sec
+Spark Mage
+Lightning Scribe [Chain Lightning: jumps to 4 targets]
+Storm Archmage [Thunderstorm: lightning strikes all enemies on screen every 15 sec] — Overload: chain is 8 targets
+Pyre Lord [Meteor: big AoE every 12 sec] — Scorched Earth: meteors leave burning ground
+Golem Summoner
+Clay Binder [Summon: 2 Clay Minions every 12 sec]
+Golemancer [Great Golem: 1 large Golem (pop-free) every 25 sec] — Stoneheart: Golem explodes on death
+Swarm Caller [Imp Swarm: 4 fast Ink Imps every 10 sec] — Endless: summon cooldown −40%
+Siege family (Prism: Gear Prism)
+Tier I
+Tier II [signature]
+Tier III-A [ability] — capstone
+Tier III-B [ability] — capstone
+Catapult
+Trebuchet [Boulder: 3× damage vs castles]
+Doom Trebuchet [Megaton: one huge shot every 20 sec] — Crater: shot stuns the area for 2 sec
+Scatter Catapult [Grapeshot: fires 5 smaller rocks] — Barrage: fires twice as often
+Battering Ram
+Iron Ram [Unstoppable: ignores units, walks straight to the castle]
+Siege Tower [Deploy: drops 4 Scribblers at the enemy castle] — Elite Crew: deploys Inkblade Knights instead
+Wrecking Engine [Demolish: 5× castle damage] — Collapse: hits also damage the enemy castle’s next spawn
+Ink Tank
+Steam Tank [Shell Barrage: 4 shells every 10 sec]
+Fortress Tank [Bunker: 50% damage reduction while stationary] — Garrison: heals nearby allies 2%/sec
+Flame Tank [Flamethrower: cone burn at short range] — Napalm: leaves burning ground
+Sky Zeppelin
+War Blimp [Bomb Run: drops a line of bombs while crossing the lane]
+Dreadnought [Armor Plating: immune to Pierce damage below 30] — Broadside: fires cannons at ground units too
+Carrier [Launch Bay: releases 3 Paper Cranes every 15 sec] — Hawk Wing: launches Origami Hawks instead
+Enemy faction: the Smudge Legion
+The Smudge Legion is color gone wrong: bright, drippy, corrupted versions of the Ink Tribe’s own units. For v1 it gets 12 enemy types and 5 bosses, which is enough variety for 50 stages. Enemies scale with stage level rather than evolving.
+Enemy types
+Enemy
+Role
+Threat it creates
+Counter
+Blot Grunt
+Frontline
+Cheap swarm
+Slash, splash
+Drip Archer
+Ranged
+Picks off healers
+Shade, Javelin Dancer
+Crayon Knight
+Heavy frontline
+High Armor
+Blast, Hexweaver
+Neon Bat
+Air
+Ignores melee
+Archers, Crossbow Guard
+Goo Slime
+Tank
+Splits into 2 small slimes on death
+AoE
+Highlighter Hound
+Fast DPS
+Rushes your backline
+Spearling Brace
+Marker Shaman
+Support
+Heals other enemies
+Focus fire, Reaper
+Spray Bomber
+Air / Siege
+Bombs your castle
+Flak Marshal, Launcher
+Paint Golem
+Construct
+Very high HP
+Pierce-resistant, use Blast
+Glitter Wisp
+Arcane
+Short invisibility
+Chronomancer, area damage
+Smear Catapult
+Siege
+Long-range castle damage
+Shade Dash, Cranes
+Rainbow Lancer
+Cavalry
+Charges and knocks back
+Phalanx Captain, Iron Tusk
+Bosses (every 10th stage)
+Stage
+Boss
+Mechanic
+10
+King Crayola
+Summons Blot Grunts in waves of 10
+20
+The Highlighter Twins
+Two bosses that buff each other while both are alive
+30
+Mother Goo
+Splits into 4 smaller bosses at 50% HP
+40
+The Spray Wyrm
+Flying dragon that strafes the whole lane
+50
+The Prismatic Tyrant
+Three phases, each copying one of your families
+Enemy AI
+The enemy castle runs a wave script for each stage: a timeline of spawns that the stage data defines. On top of that, an adaptive layer watches your field and spawns counters, for example Neon Bats when you have no Anti-Air out. Hard mode turns the adaptive layer up.
+Economy and progression
+Outside battle there are three currencies, all earned through play. v1 has no real-money purchases, which keeps tuning honest. A store can be added later on top of the same currencies.
+Currency
+Earned from
+Spent on
+Gold
+Every battle (win 100%, loss 40%)
+Gold leveling, evolutions, castle upgrades, respec
+Essence
+Every battle, more on harder stages
+Evolutions
+Prisms (5 kinds)
+Boss stages, weekly challenge
+Tier III evolution of that family
+Castle upgrades (permanent)
+Upgrade
+Levels
+Effect per level
+Castle Walls
+20
++8% castle HP
+Ink Reservoir
+10
++20 starting Ink, +15 Ink cap
+Quill Launcher
+15
++10% damage, ammo types unlock at 5, 10, 15
+Barracks
+5
+−5% unit cooldowns
+Extra loadout slot
+2
+Slots 9 and 10
+Campaign structure
+50 stages in 5 regions for v1. Each region introduces new enemy types and ends with a boss.
+Stars per stage, up to 3: win, keep castle above 50% HP, win under 3 minutes. Stars unlock bonus chests.
+Hard mode unlocks per region after the boss. It has better Essence drops and the adaptive AI.
+Endless Mode unlocks after stage 20: waves that never stop, with a leaderboard for waves survived.
+Progression pacing targets
+Milestone
+Target playtime
+First evolution (Tier II)
+30–45 min
+First Tier III
+4–6 hours
+All 20 units unlocked
+12–15 hours
+A full roster at Tier III
+40+ hours
+Tech stack and architecture
+Build it in Godot 4 with GDScript. Godot is free and open source, strong at 2D, exports to Windows, Android and iOS from one project, and GDScript reads like Python, which you already know. The key architecture rule is data-driven units: all 20 units, 80 forms and every skill node live in JSON data files, not code. Adding or rebalancing a unit then means editing data, with no code changes.
+Project structure
+inkline-siege/  data/    units/            one JSON file per unit (scribbler.json …)    enemies/          one JSON per enemy type    stages/           wave scripts: stage_01.json … stage_50.json    abilities.json    every ability: id, trigger, effect, numbers  scenes/    battle/           Battle.tscn, Lane.tscn, Castle.tscn, Launcher.tscn    units/            Unit.tscn (one generic scene for every unit)    ui/               SpawnBar, LoadoutScreen, SkillTreeScreen, EvolveScreen    meta/             CampaignMap, Barracks, Shop  scripts/    core/             GameState.gd (autoload), SaveSystem.gd, DataLoader.gd    battle/           BattleManager.gd, InkEconomy.gd, WaveSpawner.gd, EnemyAI.gd    units/            Unit.gd, UnitStats.gd, StateMachine.gd, AbilityRunner.gd    abilities/        one small script per effect type (Heal.gd, Splash.gd, Summon.gd …)  art/  audio/  tests/
+Key systems
+DataLoader reads every JSON file at startup and builds lookup tables of units, abilities and stages.
+GameState (autoload singleton) holds the player’s save: gold, Essence, Prisms, and per unit the level, XP, tier, branch and skill points spent.
+UnitStats works out a unit’s final stats: base → tier multiplier → level growth → skill nodes → in-battle buffs. Keep this in one pure function so it is easy to test.
+Unit.tscn is one generic scene. On spawn it receives a unit id and form, then loads its sprite sheet, stats and abilities. Its state machine is Walk → Attack → UseAbility → Die.
+AbilityRunner reads ability data (trigger plus effect) and runs the matching effect script. Triggers are on_spawn, on_hit, every_n_sec, on_low_hp and on_death. Effects are damage, heal, buff, debuff, summon, knockback, stun and projectile.
+BattleManager owns Ink, the population cap, win and loss checks and rewards. WaveSpawner plays the stage’s wave script and EnemyAI adds the adaptive spawns.
+SaveSystem writes GameState to a local JSON save file, with a version number so later updates can migrate old saves.
+Unit data file (example)
+{  &quot;id&quot;: &quot;scribbler&quot;,  &quot;family&quot;: &quot;infantry&quot;,  &quot;role&quot;: &quot;frontline&quot;,  &quot;unlock_stage&quot;: 1,  &quot;forms&quot;: {    &quot;t1&quot;:  { &quot;name&quot;: &quot;Scribbler&quot;, &quot;sprite&quot;: &quot;scribbler_t1&quot;,             &quot;hp&quot;: 120, &quot;atk&quot;: 12, &quot;atk_speed&quot;: 1.0, &quot;range&quot;: 40, &quot;move&quot;: 60,             &quot;armor&quot;: 2, &quot;armor_class&quot;: &quot;light&quot;, &quot;dmg_type&quot;: &quot;slash&quot;,             &quot;ink&quot;: 50, &quot;cooldown&quot;: 2.0, &quot;pop&quot;: 1, &quot;abilities&quot;: [] },    &quot;t2&quot;:  { &quot;name&quot;: &quot;Inkblade Knight&quot;, &quot;sprite&quot;: &quot;scribbler_t2&quot;, &quot;stat_mult&quot;: 1.4,             &quot;abilities&quot;: [&quot;parry&quot;] },    &quot;t3a&quot;: { &quot;name&quot;: &quot;Bastion Paladin&quot;, &quot;sprite&quot;: &quot;scribbler_t3a&quot;, &quot;stat_mult&quot;: 1.5,             &quot;profile&quot;: { &quot;hp&quot;: 1.3, &quot;atk&quot;: 0.9 },             &quot;abilities&quot;: [&quot;parry&quot;, &quot;shield_wall&quot;], &quot;capstone&quot;: &quot;last_stand&quot; },    &quot;t3b&quot;: { &quot;name&quot;: &quot;Blade Duelist&quot;, &quot;sprite&quot;: &quot;scribbler_t3b&quot;, &quot;stat_mult&quot;: 1.5,             &quot;profile&quot;: { &quot;hp&quot;: 0.85, &quot;atk&quot;: 1.35 },             &quot;abilities&quot;: [&quot;parry&quot;, &quot;riposte&quot;], &quot;capstone&quot;: &quot;flourish&quot; }  },  &quot;skill_tree&quot;: {    &quot;core&quot;: [&quot;power&quot;, &quot;grit&quot;, &quot;haste&quot;],    &quot;signature&quot;: &quot;parry&quot;,    &quot;t3a_nodes&quot;: [&quot;shield_wall_size&quot;, &quot;shield_wall_strength&quot;],    &quot;t3b_nodes&quot;: [&quot;riposte_mult&quot;, &quot;parry_cooldown&quot;]  }}
+Ability data (example)
+{  &quot;id&quot;: &quot;parry&quot;,  &quot;trigger&quot;: &quot;every_n_sec&quot;,  &quot;interval&quot;: 6,  &quot;effect&quot;: &quot;block_next_hit&quot;,  &quot;ranks&quot;: [ { &quot;interval&quot;: 6 }, { &quot;interval&quot;: 5 }, { &quot;interval&quot;: 4 } ]}
+How to start building (first week)
+Install Godot 4 (stable), create the project and set up Git right away.
+Build the lane: a Battle scene with two Castle nodes that have HP, plus a camera that pans.
+Make Unit.tscn with a placeholder colored rectangle, then the walk and attack state machine. Spawn two Scribblers on a button press and watch them fight an enemy rectangle.
+Add Ink, the spawn bar and cooldowns.
+Move Scribbler’s stats into scribbler.json and load them with DataLoader. From that point every new unit is a data file plus art.
+Add the Quill Launcher.
+That gives you a playable first slice. Everything after it is content plus the meta screens.
+Art and audio direction
+The look is hand-drawn stick figures in black ink on off-white paper. Enemies are drawn in loud, smeared color, so the two sides are easy to tell apart at a glance and the story is visible in the art.
+Resolution: design at 1920×1080. Unit sprites are about 64–96 px tall at Tier I and grow with each evolution: Tier II about 1.2×, Tier III about 1.5×, Rhino Rider and siege units larger.
+Animation: frame-by-frame sprite sheets with 4 animations per form (idle, walk, attack, death), 6–8 frames each. 80 forms × 4 animations is the biggest art cost in the project, so start every unit with placeholder art and replace it later.
+Evolution reads clearly: each tier adds one silhouette change (helmet, wings, bigger weapon) plus a color accent. Infantry gets gold, Ranged teal, Beast orange, Arcane violet and Siege steel gray.
+Effects: ink splats for hits, paper tears for deaths, pencil-scratch trails on projectiles.
+Evolution moment: a 2-second animation where the old sprite is erased and the new one is sketched in. This is the game’s reward beat, so give it time.
+UI: a notebook-paper look with hand-lettered fonts. The skill tree is drawn as pencil lines connecting circled nodes.
+Audio: pencil and paper sounds for UI, one distinct attack sound per family, and a light orchestral battle loop per region that gets more intense when the castle drops below 30%.
+Art sources: draw it yourself in Krita or Aseprite (pencil stick figures are a forgiving style), or commission a single artist so the style stays consistent. Free placeholder packs are fine for prototyping.
+Development roadmap
+The plan has four phases over about 28 weeks for one part-time developer. Each phase ends with a gate you have to pass before starting the next, so scope never runs ahead of fun.
+development roadmap · 4 phases, 3 gates
+The week estimates assume roughly 10–15 hours a week. The biggest risk to the timeline is art for 80 forms, so placeholder art stays in until Phase 3.
+MVP scope (end of Phase 2)
+☐ One battle scene with lane, castles, Ink economy, Quill Launcher and 2 hero spells
+☐ 5 units, each with all 4 forms and its full skill tree
+☐ 6 enemy types and 1 boss
+☐ 10 campaign stages with star ratings
+☐ Loadout, skill tree and evolve screens
+☐ Gold, Essence and 1 Prism type
+☐ Local save and load
+Out of scope for v1
+Multiplayer PvP, real-money store, cloud saves and an online leaderboard. The data-driven design keeps all of these possible later.

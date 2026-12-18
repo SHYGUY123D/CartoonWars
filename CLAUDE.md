@@ -1,0 +1,53 @@
+# Inkline Siege — project notes
+
+2D side-scrolling lane-defense game. Send stick-figure units (the Ink Tribe, black ink on paper)
+from your castle to break the enemy castle (the Smudge Legion, corrupted color).
+20 units, each levels 1-30 and evolves twice (4 forms each). Original characters, art and story.
+
+Full design: `Docs/Inkline Siege Game Design Document v0.1.docx` (plain-text copy: `Docs/GDD-v0.1.txt`).
+Andrew's working title was "Cartoon Wars", but that is the name of an existing game, so the project
+uses the design doc's own original name, Inkline Siege.
+
+## Team
+- Andrew (GitHub: SHYGUY123D) — owner. Separate game from DevWorld: never mix notes or code.
+
+## Tech
+- Unity **6000.7.1f1**, 2D (URP 2D template). PC (Windows/Mac) first, mobile later. 1920x1080, 16:9.
+- The design doc was written for Godot; we use Unity. Same ideas, Unity names:
+  - Godot autoload `GameState` → a `GameState` singleton MonoBehaviour / plain C# class.
+  - `Unit.tscn` → one generic `Unit` prefab that reads its stats from data.
+  - Data stays in **JSON files** (one per unit / enemy / stage), so balancing = editing data, not code.
+- Claude connects to the editor with "MCP for Unity" (package `com.coplaydev.unity-mcp`).
+- Claude can also run Unity **headless** (no window) for creating projects, building, running tests and
+  editor scripts. Only one Unity can have the project open at a time.
+
+## Git workflow (same rule as DevWorld)
+- Repo: github.com/SHYGUY123D/InklineSiege (private). Branches: `dev` (default) and `master` (stable).
+- Build and test locally → push to `dev` only after Andrew tests it and says it works → `dev` into `master` when all good.
+
+## Folder layout (Assets/) — grouped by feature
+- `Scenes/` — `Battle.unity` first; later `CampaignMap`, `Loadout`, etc.
+- `Scripts/<Feature>/` — `Core/` (GameState, SaveSystem, DataLoader), `Battle/` (BattleManager, InkEconomy,
+  WaveSpawner, EnemyAI), `Units/` (Unit, UnitStats, AbilityRunner), `Abilities/`, `UI/`.
+  Namespaces match: `InklineSiege.Core`, `InklineSiege.Battle`, ...
+- `Resources/Data/` — JSON: `Units/`, `Enemies/`, `Stages/`, `abilities.json`.
+- `Prefabs/<Feature>/`, `Art/<Feature>/`, `Audio/`.
+
+## Progress / next steps (first week from the design doc)
+- [x] Project created headless (2026-12-18), design doc copied into Docs/
+- [x] Private GitHub repo created (empty until Andrew tests; then dev + master)
+- [x] Battle lane: 2 castles with HP, notebook-paper look, camera pans (arrows / A-D / screen edge / right-drag), minimap
+- [x] Generic Unit (placeholder stick figures made in code): walk -> attack -> fall over. Ranged units fire arrows/rocks
+- [x] Ink economy (10/s, cap 300), Ink Well upgrades (U), spawn bar with costs + cooldowns (keys 1-5), pop cap 40, speed 1x/2x
+- [x] Data-driven: 5 units (Scribbler, Pencil Archer, Doodle Hound, Spearling, Slinger) + 4 enemies + stage_01 in Resources/Data JSON
+- [x] Quill Launcher: drag the left mouse to aim (slingshot), release to fire, 1.5 s reload, splash damage
+- [x] Enemy waves from stage_01.json, then a random pool that speeds up; victory / defeat screen + Play again
+- [ ] Andrew play-tests stage 1 -> then push to dev
+- [ ] Enemy stats, Ink Well numbers and launcher power are guesses (not in the design doc) — tune after play-testing
+- [ ] Asset Manager (Unity Cloud art library) installed: needs a Unity Cloud project linked (Andrew)
+- [ ] Next: hero spells, unit XP/levels, evolution (Tier II), loadout screen, save system
+- [ ] Real art later: draw units in Blender Grease Pencil or LibreSprite -> sprite sheets
+
+## Tools note
+- Asset Manager package (`com.unity.asset-manager-for-unity`) — `uam/` folder is its tracking data: commit it.
+- If the "MCP for Unity" setup window pops up: close it with the X. Never click Configure.

@@ -1,0 +1,7 @@
+{
+  "id": "scribbler", "family": "infantry", "role": "frontline", "body": "biped", "color": "#111111", "height": 1.0, "unlockStage": 1,
+  "forms": [
+    { "form": "t1", "name": "Scribbler", "hp": 120, "atk": 12, "atkSpeed": 1.0, "range": 40, "move": 60,
+      "armor": 2, "armorClass": "light", "dmgType": "slash", "ink": 50, "cooldown": 2.0, "pop": 1 }
+  ]
+}
