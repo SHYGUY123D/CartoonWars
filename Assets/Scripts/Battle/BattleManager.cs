@@ -39,6 +39,9 @@ namespace InklineSiege.Battle
 
         public BattleSettings Settings => settings;
         public HitReactionTable Reactions => reactions;
+        public StageDefinition Stage => stage;
+        /// Records the battle; saved to GameLogs only if the game ends in a win or loss.
+        public GameLog Log { get; private set; }
         public float groundY => -3.2f;
         public float laneLength => settings.laneLength;
 
@@ -71,6 +74,7 @@ namespace InklineSiege.Battle
         void Awake()
         {
             Instance = this;
+            Log = new GameLog(this);
             if (settings == null)
             {
                 Debug.LogError("[Battle] No Battle Settings file in the BattleManager's slot. Using defaults.");
@@ -83,7 +87,7 @@ namespace InklineSiege.Battle
             BuildLane();
         }
 
-        void OnDestroy() { if (instance == this) instance = null; }
+        void OnDestroy() { Log?.Dispose(); if (instance == this) instance = null; }
 
         void BuildLane()
         {
@@ -128,6 +132,7 @@ namespace InklineSiege.Battle
             if (IsOver) return;
             Time.timeScale = settings.normalSpeed * (fast ? settings.fastMultiplier : 1f);
             BattleTime += Time.deltaTime;
+            Log.Tick();
             ink = Mathf.Min(InkCap, ink + InkRate * Time.deltaTime);
 
             var kb = Keyboard.current;
@@ -136,7 +141,7 @@ namespace InklineSiege.Battle
             for (int i = 0; i < slots.Count; i++)
                 if (kb[Key.Digit1 + i].wasPressedThisFrame)
                 {
-                    if (shift) SpawnEnemy(slots[i]);   // test: Shift + number sends that unit for the ENEMY
+                    if (shift) SpawnEnemy(slots[i], true);   // test: Shift + number sends that unit for the ENEMY
                     else TrySpawn(i);
                 }
             if (kb.uKey.wasPressedThisFrame) TryUpgradeInkWell();
@@ -157,17 +162,22 @@ namespace InklineSiege.Battle
         {
             if (slot < 0 || slot >= slots.Count || !CanSpawn(slot)) return false;
             var d = slots[slot];
+            float inkBefore = ink;
             ink -= d.inkCost;
             population += d.pop;
             readyAt[d] = Time.time + d.spawnCooldown;
-            Unit.Spawn(d, Team.Ink, new Vector3(PlayerCastle.X + 1.5f, groundY, 0), settings.inkBodyColor);
+            var u = Unit.Spawn(d, Team.Ink, new Vector3(PlayerCastle.X + 1.5f, groundY, 0), settings.inkBodyColor);
+            Log.Spawned(u, inkBefore, false);
             return true;
         }
 
-        public Unit SpawnEnemy(UnitDefinition d)
+        /// testSpawn = sent with Shift+number for testing (marked in the game log).
+        public Unit SpawnEnemy(UnitDefinition d, bool testSpawn = false)
         {
             if (IsOver || d == null) return null;
-            return Unit.Spawn(d, Team.Smudge, new Vector3(EnemyCastle.X - 1.5f, groundY, 0), settings.smudgeBodyColor);
+            var u = Unit.Spawn(d, Team.Smudge, new Vector3(EnemyCastle.X - 1.5f, groundY, 0), settings.smudgeBodyColor);
+            Log.Spawned(u, 0, testSpawn);
+            return u;
         }
 
         public bool TryUpgradeInkWell()
@@ -176,6 +186,7 @@ namespace InklineSiege.Battle
             if (IsOver || inkWellLevel >= costs.Length || ink < costs[inkWellLevel]) return false;
             ink -= costs[inkWellLevel];
             inkWellLevel++;
+            Log.InkWell(inkWellLevel, costs[inkWellLevel - 1]);
             return true;
         }
 
@@ -183,6 +194,7 @@ namespace InklineSiege.Battle
         {
             if (IsOver) return;
             result = c.team == Team.Smudge ? Result.Won : Result.Lost;
+            Log.Finish(result == Result.Won);
             fast = false;
             Time.timeScale = settings.normalSpeed;
         }
@@ -272,8 +284,14 @@ namespace InklineSiege.Battle
                 GUI.Label(new Rect(W / 2 - 400, 330, 800, 120), result == Result.Won ? "VICTORY!" : "Castle lost...", bs);
                 var ws = new GUIStyle(label) { alignment = TextAnchor.MiddleCenter };
                 ws.normal.textColor = Color.white;
-                GUI.Label(new Rect(W / 2 - 400, 450, 800, 40), $"Time {Mathf.FloorToInt(BattleTime / 60)}:{Mathf.FloorToInt(BattleTime % 60):00}", ws);
-                if (GUI.Button(new Rect(W / 2 - 150, 530, 300, 90), "Play again", button))
+                GUI.Label(new Rect(W / 2 - 400, 440, 800, 40), $"Time {Mathf.FloorToInt(BattleTime / 60)}:{Mathf.FloorToInt(BattleTime % 60):00}", ws);
+                var hs = new GUIStyle(small) { alignment = TextAnchor.MiddleCenter };
+                hs.normal.textColor = Color.white;
+                for (int i = 0; i < Log.Highlights.Count; i++)
+                    GUI.Label(new Rect(W / 2 - 400, 485 + i * 30, 800, 30), Log.Highlights[i], hs);
+                if (Log.SavedPath != null)
+                    GUI.Label(new Rect(W / 2 - 400, 550, 800, 30), "Game log saved: GameLogs/" + System.IO.Path.GetFileName(Log.SavedPath), hs);
+                if (GUI.Button(new Rect(W / 2 - 150, 590, 300, 60), "Play again", button))
                     SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
             }
         }

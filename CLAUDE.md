@@ -71,6 +71,23 @@ uses the design doc's own original name, Inkline Siege.
 - **CharacterViewer scene:** all units in a row, with Idle/Walk/Attack/Hit/Death, speed, team, facing and level buttons.
   It redraws when a prefab is saved in Prefab Mode (PrefabStage.prefabSaved), so Andrew edits while it plays.
 
+## Game log (2026-12-18)
+- `Battle/GameLog.cs`: records spawns (marks Shift test spawns), every 10% of castle HP lost, kills with helpers,
+  level-ups, Ink Well, tower on/off/empty, and a snapshot every 30 s. YOU = Ink, BOT = Smudge.
+- Saved **only when a game ends** (win or loss) to `<project>/GameLogs/` (gitignored) or persistentDataPath in builds.
+  Includes per-unit summary tables. The win/lose screen shows each side's best unit and the file name.
+
+## Bot plan (agreed with Andrew 2026-12-18, not built yet)
+- **#1 rule (Andrew): USE YOUR INK.** The bot never floats ink at the cap. It spends on units or the Ink Well, and only
+  saves on purpose for a planned push. Log ink wasted at the cap per side.
+- The bot plays by the same rules as the player (ink, cooldowns, pop cap, Ink Well, tower).
+- Brain: counter-picks, defends when threatened, saves for pushes, upgrades the economy when safe, uses the tower.
+- Difficulty = editable BotProfile assets (reaction time, counter chance, tower accuracy, bonus ink, mistakes);
+  stages become levels.
+- Training: headless sped-up **bot-vs-bot tournaments** (keep the winners, mutate the numbers). Generations become
+  difficulty levels. Also train against "ghost players" replayed from Andrew's complete game logs.
+  ML-Agents was ruled out for now (too heavy for this Mac).
+
 ## Tools note
 - Asset Manager package (`com.unity.asset-manager-for-unity`) — `uam/` folder is its tracking data: commit it.
 - If the "MCP for Unity" setup window pops up: close it with the X. Never click Configure.

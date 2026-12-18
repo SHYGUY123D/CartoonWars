@@ -47,6 +47,7 @@ namespace InklineSiege.Battle
             if (!Alive) return 0;
             float dmg = Mathf.Min(hit.damage, hp);
             hp -= dmg;
+            BattleManager.Instance?.Log?.Damaged(this, hit.attacker, dmg);
             if (hp <= 0)
             {
                 hp = 0;

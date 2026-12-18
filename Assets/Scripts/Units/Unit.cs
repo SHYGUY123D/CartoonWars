@@ -281,6 +281,7 @@ namespace InklineSiege.Units
             dmg = Mathf.Min(dmg, hp);            // no overkill in the XP ledger
             Ledger.Record(hit.attacker, dmg);
             hp -= dmg;
+            if (bm != null) bm.Log?.Damaged(this, hit.attacker, dmg);
 
             var rule = bm != null && bm.Reactions != null ? bm.Reactions.Find(hit.type, hit.force) : HitReactionTable.Default;
             float kb = rule.knockback * PxToUnits, st = rule.stagger;
@@ -296,7 +297,7 @@ namespace InklineSiege.Units
             Freeze(rule.hitStop);
             if (hit.attacker != null) hit.attacker.Freeze(rule.hitStop);
 
-            if (hp <= 0) { hp = 0; Die(hit.direction); }
+            if (hp <= 0) { hp = 0; if (bm != null) bm.Log?.Killed(this, hit.attacker); Die(hit.direction); }
             return dmg;
         }
 

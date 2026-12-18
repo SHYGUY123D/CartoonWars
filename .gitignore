@@ -146,3 +146,6 @@ crashlytics-build.properties
 # Claude test screenshots
 /[Aa]ssets/[Ss]creenshots/
 /[Aa]ssets/[Ss]creenshots.meta
+
+# Saved game logs (only complete games)
+/GameLogs/

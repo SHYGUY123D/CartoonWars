@@ -60,7 +60,11 @@ namespace InklineSiege.Battle
                            new Vector2(MaxX, bm.groundY + 0.15f + i * 0.3f), new Vector2(0.05f, 0.16f), -4);
         }
 
-        public void Toggle() { IsOn = !IsOn; Recharging = false; }
+        public void Toggle()
+        {
+            IsOn = !IsOn; Recharging = false;
+            BattleManager.Instance?.Log?.Tower(IsOn ? $"turned ON (ammo {Ammo:0})" : $"turned OFF (ammo {Ammo:0})");
+        }
 
         void Update()
         {
@@ -83,7 +87,7 @@ namespace InklineSiege.Battle
                 nextShot = Time.time + S.towerFireInterval;
                 Ammo -= 1f;
                 LauncherShell.Fire(transform.position, aim, S.towerDamage, S.towerSplashRadius, MaxX);
-                if (Ammo < 1f) { IsOn = false; Recharging = true; }   // empty: switch off and start recharging
+                if (Ammo < 1f) { IsOn = false; Recharging = true; bm.Log?.Tower("ran out of ammo - switched off to recharge"); }   // empty: switch off and start recharging
             }
             ShowArc(aim, canFire);
         }
