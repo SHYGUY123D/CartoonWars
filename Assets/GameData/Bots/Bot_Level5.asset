@@ -1,0 +1,63 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e8dfc31b3f5414e368dc7c6d49d0b267, type: 3}
+  m_Name: Bot_Level5
+  m_EditorClassIdentifier: Assembly-CSharp::InklineSiege.Battle.BotProfile
+  displayName: Ink General
+  level: 5
+  notes: Trained 2026-12-18. Came from 'Gen28'. Tournament win rate 98 % over 20 games.
+  blocks:
+  - name: 2 Club Guy + 2 Door Guy
+    weight: 0.05
+    troops:
+    - unit: {fileID: 11400000, guid: b4c817c113481428999aa8d18c02c41b, type: 2}
+      count: 2
+    - unit: {fileID: 11400000, guid: b5e048e10096b42778329cab7fd37dd3, type: 2}
+      count: 2
+  - name: 2 Door Guy + 4 Stick Runner + 1 Rusty Swordsman
+    weight: 2.5147932
+    troops:
+    - unit: {fileID: 11400000, guid: b5e048e10096b42778329cab7fd37dd3, type: 2}
+      count: 2
+    - unit: {fileID: 11400000, guid: 1ecb8470c20f94fa792544853e08884e, type: 2}
+      count: 4
+    - unit: {fileID: 11400000, guid: 1576722876eee417298c5e1643cc91b4, type: 2}
+      count: 1
+  - name: 1 Pitchfork Farmer
+    weight: 2.0039365
+    troops:
+    - unit: {fileID: 11400000, guid: bdafcfed1d41c47e58c036e937c98ee4, type: 2}
+      count: 1
+  - name: 2 Door Guy + 1 Slingshot Kid
+    weight: 1.8177837
+    troops:
+    - unit: {fileID: 11400000, guid: b5e048e10096b42778329cab7fd37dd3, type: 2}
+      count: 2
+    - unit: {fileID: 11400000, guid: ae0ecb8c0e48c49548f76ad7bbeb02e3, type: 2}
+      count: 1
+  - name: 4 Stick Runner
+    weight: 1.2970942
+    troops:
+    - unit: {fileID: 11400000, guid: 1ecb8470c20f94fa792544853e08884e, type: 2}
+      count: 4
+  thinkInterval: 0.2
+  mistakeChance: 0.085925184
+  counterSkill: 1.5462564
+  inkFloatLimit: 0.48219743
+  sendWholeBlock: 0
+  inkWellPriority: 0.29517066
+  maxInkWell: 3
+  threatZone: 0.35959435
+  panicBuy: 1
+  useTower: 1
+  towerSkill: 0.4362901
+  towerMinTargets: 2

@@ -77,7 +77,10 @@ uses the design doc's own original name, Inkline Siege.
 - Saved **only when a game ends** (win or loss) to `<project>/GameLogs/` (gitignored) or persistentDataPath in builds.
   Includes per-unit summary tables. The win/lose screen shows each side's best unit and the file name.
 
-## Bot plan (agreed with Andrew 2026-12-18, not built yet)
+## Bot plan (agreed with Andrew 2026-12-18)
+- **GOAL (Andrew): 5 difficulty levels he plays through in order** (beat Level N to unlock N+1), to keep testing the game.
+- Andrew's idea: the bot sends **troop blocks** (scripted mixes like "1 Door + 2 Pitchfork" with weights);
+  training mixes the blocks, counts and ratios.
 - **#1 rule (Andrew): USE YOUR INK.** The bot never floats ink at the cap. It spends on units or the Ink Well, and only
   saves on purpose for a planned push. Log ink wasted at the cap per side.
 - The bot plays by the same rules as the player (ink, cooldowns, pop cap, Ink Well, tower).
@@ -87,6 +90,19 @@ uses the design doc's own original name, Inkline Siege.
 - Training: headless sped-up **bot-vs-bot tournaments** (keep the winners, mutate the numbers). Generations become
   difficulty levels. Also train against "ghost players" replayed from Andrew's complete game logs.
   ML-Agents was ruled out for now (too heavy for this Mac).
+
+## Bot opponents - built + trained 2026-12-18
+- `BotProfile` (GameData/Bots/Bot_Level1..5): troop blocks (unit + count + weight) + habits (think speed, mistakes,
+  counter skill, ink float limit, Ink Well, threat zone, panic-buy, tower skill). `BotPlayer` plays by the player's
+  rules: `SideEconomy` per side (ink, Ink Well, pop, cooldowns, wasted ink, killed value) and its own `QuillLauncher`.
+- Battle starts with "Choose your opponent": Level 1-5 (beat N to unlock N+1, PlayerPrefs) or classic waves.
+- Training: `BotTrainer` + `BotArena` (both sides bots, nothing drawn, captureDeltaTime 1/30, 5-minute limit judged on
+  castles + trades). Run it **headless with Unity closed** (the editor pauses when it isn't the front window):
+  `Unity -batchmode -projectPath <p> -executeMethod InklineSiege.EditorTools.BotTrainingCLI.Run -trainMinutes 20 -logFile <f>`
+  (no -quit). ~5.5 matches per minute. Writes `Docs/Bot Training Report.md`, progress in `BotTraining/` (gitignored).
+- First 20-minute run: 110 matches, clean ladder Weak < Seed < Gen7 < Gen22 < Gen28 (win rates 0/25/53/75/98%).
+  Learned: spend early (must-spend at ~45%), Door Guy walls with Runners/Pitchforks, fast thinking.
+- Next idea: "train longer" from the current Level 5 (seed from an existing profile), and train against ghosts from game logs.
 
 ## Tools note
 - Asset Manager package (`com.unity.asset-manager-for-unity`) — `uam/` folder is its tracking data: commit it.

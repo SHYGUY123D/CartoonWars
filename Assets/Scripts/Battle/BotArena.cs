@@ -7,7 +7,7 @@ namespace InklineSiege.Battle
         public static bool Active;
         public static BotProfile Ink, Smudge;
         /// Game seconds before the match is stopped and judged on castle health.
-        public static float TimeLimit = 420f;
+        public static float TimeLimit = 300f;
         public static System.Action<ArenaResult> Finished;
     }
 
@@ -18,5 +18,7 @@ namespace InklineSiege.Battle
         public float inkCastle, smudgeCastle, time;
         public bool timedOut;
         public float inkWasted, smudgeWasted;
+        /// Ink-worth of enemy units each side destroyed.
+        public float inkKilled, smudgeKilled;
     }
 }

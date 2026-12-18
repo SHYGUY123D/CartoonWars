@@ -64,6 +64,15 @@ namespace InklineSiege.Battle
         public bool Started { get; private set; }
         static int lastChoice = -2;   // remembered between games in one session (-1 = classic waves)
 
+        // Play-through: beat Level N to unlock Level N+1. Saved on this computer.
+        const string UnlockKey = "InklineSiege.BotLevelUnlocked";
+        public static int UnlockedLevel
+        {
+            get => Mathf.Clamp(PlayerPrefs.GetInt(UnlockKey, 1), 1, 5);
+            set { PlayerPrefs.SetInt(UnlockKey, Mathf.Clamp(value, 1, 5)); PlayerPrefs.Save(); }
+        }
+        string unlockMessage;
+
         public Castle PlayerCastle { get; private set; }
         public Castle EnemyCastle { get; private set; }
         public QuillLauncher Launcher { get; private set; }
@@ -170,7 +179,11 @@ namespace InklineSiege.Battle
         public void Unregister(Combatant c)
         {
             (c.team == Team.Ink ? inkSide : smudgeSide).Remove(c);
-            if (c is Unit u) Economy(u.team).population -= u.Def.pop;
+            if (c is Unit u)
+            {
+                Economy(u.team).population -= u.Def.pop;
+                Economy(u.team == Team.Ink ? Team.Smudge : Team.Ink).killedValue += u.Def.inkCost;
+            }
         }
 
         void Update()
@@ -261,6 +274,11 @@ namespace InklineSiege.Battle
             result = c.team == Team.Smudge ? Result.Won : Result.Lost;
             if (BotArena.Active) { FinishArena(false); return; }
             Log.Finish(result == Result.Won);
+            if (result == Result.Won && Opponent != null)
+            {
+                if (Opponent.level >= 5) unlockMessage = "You beat the hardest bot!";
+                else if (Opponent.level >= UnlockedLevel) { UnlockedLevel = Opponent.level + 1; unlockMessage = $"Level {UnlockedLevel} unlocked!"; }
+            }
             fast = false;
             Time.timeScale = settings.normalSpeed;
         }
@@ -276,14 +294,18 @@ namespace InklineSiege.Battle
             if (!timedOut) winner = result == Result.Won ? 1 : -1;
             else
             {
+                // Time's up: castle damage counts most, then how well each side traded units.
                 float a = PlayerCastle.hp / PlayerCastle.maxHp, b = EnemyCastle.hp / EnemyCastle.maxHp;
-                winner = Mathf.Abs(a - b) < 0.02f ? 0 : (a > b ? 1 : -1);
+                float trade = (PlayerEco.killedValue - EnemyEco.killedValue) / Mathf.Max(50f, PlayerEco.killedValue + EnemyEco.killedValue);
+                float edge = (a - b) * 2f + trade;
+                winner = Mathf.Abs(edge) < 0.05f ? 0 : (edge > 0 ? 1 : -1);
             }
             BotArena.Finished?.Invoke(new ArenaResult
             {
                 winner = winner, timedOut = timedOut, time = BattleTime,
                 inkCastle = PlayerCastle.hp / PlayerCastle.maxHp, smudgeCastle = EnemyCastle.hp / EnemyCastle.maxHp,
                 inkWasted = PlayerEco.inkWasted, smudgeWasted = EnemyEco.inkWasted,
+                inkKilled = PlayerEco.killedValue, smudgeKilled = EnemyEco.killedValue,
             });
         }
 
@@ -380,6 +402,12 @@ namespace InklineSiege.Battle
                 hs.normal.textColor = Color.white;
                 for (int i = 0; i < Log.Highlights.Count; i++)
                     GUI.Label(new Rect(W / 2 - 400, 485 + i * 30, 800, 30), Log.Highlights[i], hs);
+                if (unlockMessage != null)
+                {
+                    var us = new GUIStyle(label) { alignment = TextAnchor.MiddleCenter, fontSize = 34 };
+                    us.normal.textColor = new Color(1f, 0.8f, 0.2f);
+                    GUI.Label(new Rect(W / 2 - 400, 655, 800, 50), unlockMessage, us);
+                }
                 if (Log.SavedPath != null)
                     GUI.Label(new Rect(W / 2 - 400, 550, 800, 30), "Game log saved: GameLogs/" + System.IO.Path.GetFileName(Log.SavedPath), hs);
                 if (GUI.Button(new Rect(W / 2 - 150, 590, 300, 60), "Play again", button))
@@ -399,14 +427,20 @@ namespace InklineSiege.Battle
             {
                 var b = botLevels[i];
                 if (b == null) continue;
-                string text = $"Level {b.level}  -  {b.displayName}";
+                bool locked = b.level > UnlockedLevel;
+                string text = locked ? $"Level {b.level}  -  locked (beat Level {b.level - 1})" : $"Level {b.level}  -  {b.displayName}";
                 if (lastChoice == i) text = "> " + text + " <";
+                GUI.enabled = !locked;
                 if (GUI.Button(new Rect(W / 2 - 300, y, 600, 80), text, button)) { lastChoice = i; StartBattle(b); }
+                GUI.enabled = true;
                 y += 95;
             }
             string classic = "Classic waves (scripted, no ink)";
             if (lastChoice == -1) classic = "> " + classic + " <";
             if (GUI.Button(new Rect(W / 2 - 300, y + 10, 600, 70), classic, button)) { lastChoice = -1; StartBattle(null); }
+            // Small testing helpers.
+            if (GUI.Button(new Rect(W / 2 - 300, y + 95, 290, 40), "Unlock all (testing)", new GUIStyle(button) { fontSize = 16 })) UnlockedLevel = 5;
+            if (GUI.Button(new Rect(W / 2 + 10, y + 95, 290, 40), "Reset progress", new GUIStyle(button) { fontSize = 16 })) UnlockedLevel = 1;
         }
 
         /// Shows each unit's level, HP, XP and damage ledger above its head (F1 to hide).

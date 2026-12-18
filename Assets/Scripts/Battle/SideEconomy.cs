@@ -17,6 +17,8 @@ namespace InklineSiege.Battle
         /// Seconds spent sitting at full ink, and ink lost because the cap was full ("use your ink!").
         public float secondsAtCap, inkWasted;
         public float inkSpent;
+        /// Ink-worth of enemy units this side destroyed (how well it trades).
+        public float killedValue;
 
         public SideEconomy(BattleSettings settings) { s = settings; ink = settings.startInk; }
 

@@ -120,3 +120,29 @@ Game tab next to the Scene tab so you see both at once. Edits made this way are 
   can reach, the unit walks closer anyway, so it never swings at air. A longer weapon drawing = more reach.
 - Slingshot Kid's pebble is a real flying object: it hits whatever body it touches.
 - **CLANG** happens when two swinging weapons touch at the same moment. Door shoves never clang.
+
+---
+
+# Bot opponents and the 5 levels
+
+## Playing
+- Press ▶ Play in the **Battle** scene. A menu asks **"Choose your opponent"**.
+- Start with **Level 1**. Beating a level **unlocks the next one** (Level 5 is the hardest).
+- **Classic waves** = the old scripted enemies, with no ink rules.
+- **Unlock all (testing)** opens every level. **Reset progress** locks them again.
+- The bot plays by your rules: it has its own **ink**, **Ink Well** and **tower** (its ammo bar is pink).
+  Its ink shows at the top right.
+
+## Editing a bot
+Each level is a file in **Assets → GameData → Bots** (Bot_Level1 ... Bot_Level5). Click one and in the Inspector:
+- **Troop blocks**: the bot's "scripts". Each block is a list of troops (unit + count) plus a **weight**
+  (how often it gets picked). Add a block with **+**, pick units from the dropdown, set counts.
+- **Think interval**: how fast it reacts. **Mistake chance**: how often it makes a random pick.
+- **Counter skill**: how much it answers what you send.
+- **Ink settings**: rule #1 is *use your ink*. **Ink float limit** = how full its ink can get before it MUST spend.
+- **Tower**: on/off, aim skill, and how many of your units must be in range before it fires.
+
+## Training (Claude does this)
+Bots play each other headless (no window) at ~10x speed. The winner of "champion vs a changed copy"
+keeps its blocks and numbers. Then 5 bots play a round-robin tournament, and the results become Levels 1-5.
+The results are in **Docs/Bot Training Report.md**. Unity must be closed while training runs.

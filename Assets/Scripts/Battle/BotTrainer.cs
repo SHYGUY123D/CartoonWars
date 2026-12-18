@@ -109,8 +109,8 @@ namespace InklineSiege.Battle
                     points[a] += pa; points[b] += 1f - pa;
                     margin[a] += r.inkCastle - r.smudgeCastle; margin[b] += r.smudgeCastle - r.inkCastle;
                     played[a]++; played[b]++;
-                    string line = $"{a.name} (left) vs {b.name} (right): {(r.winner == 1 ? a.name : r.winner == -1 ? b.name : "draw")} wins " +
-                                  $"in {r.time / 60f:0.0} min{(r.timedOut ? " (time limit)" : "")}";
+                    string line = $"{a.name} (left) vs {b.name} (right): {(r.winner == 1 ? a.name + " wins" : r.winner == -1 ? b.name + " wins" : "draw")} " +
+                                  $"in {r.time / 60f:0.0} min{(r.timedOut ? $" (time limit, judged on castles + trades: {r.inkKilled:0} vs {r.smudgeKilled:0} ink destroyed)" : "")}";
                     report.AppendLine("- " + line);
                     Progress(line);
                 }
@@ -154,6 +154,8 @@ namespace InklineSiege.Battle
         {
             float win = r.winner * side;                                   // +1 / 0 / -1
             float castle = side > 0 ? r.inkCastle - r.smudgeCastle : r.smudgeCastle - r.inkCastle;
+            float killed = side > 0 ? r.inkKilled - r.smudgeKilled : r.smudgeKilled - r.inkKilled;
+            castle += 0.5f * killed / Mathf.Max(50f, r.inkKilled + r.smudgeKilled);
             float waste = (side > 0 ? r.inkWasted : r.smudgeWasted) / 2000f; // rule #1: wasted ink costs points
             return win + castle * 0.5f - waste;
         }

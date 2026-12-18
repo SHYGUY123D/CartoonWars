@@ -23,6 +23,14 @@ namespace InklineSiege.Battle
         [Range(0.05f, 5f)] public float weight = 1f;
         public List<BlockEntry> troops = new List<BlockEntry>();
 
+        /// Names the block after what is in it, e.g. "2 Door Guy + 1 Slingshot Kid".
+        public void AutoName()
+        {
+            var parts = troops.Where(t => t.unit != null).GroupBy(t => t.unit)
+                .Select(g => $"{g.Sum(t => t.count)} {g.Key.displayName}").ToList();
+            name = parts.Count > 0 ? string.Join(" + ", parts) : "Empty block";
+        }
+
         public int InkCost => troops.Where(t => t.unit != null).Sum(t => t.unit.inkCost * t.count);
         public TroopBlock Copy() => new TroopBlock
         {
@@ -123,6 +131,7 @@ namespace InklineSiege.Battle
                 c.blocks.Add(new TroopBlock { name = "Block " + (c.blocks.Count + 1), weight = 1f,
                     troops = new List<BlockEntry> { new BlockEntry { unit = AnyUnit(), count = 1 + rng.Next(3) } } });
             if (Chance(0.1) && c.blocks.Count > 2) c.blocks.RemoveAt(rng.Next(c.blocks.Count));
+            foreach (var b in c.blocks) b.AutoName();
             return c;
         }
 

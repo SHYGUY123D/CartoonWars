@@ -415,9 +415,12 @@ MonoBehaviour:
   - {fileID: 11400000, guid: bdafcfed1d41c47e58c036e937c98ee4, type: 2}
   - {fileID: 11400000, guid: b5e048e10096b42778329cab7fd37dd3, type: 2}
   - {fileID: 11400000, guid: 1ecb8470c20f94fa792544853e08884e, type: 2}
-  ink: 100
-  inkWellLevel: 0
-  population: 0
+  botLevels:
+  - {fileID: 11400000, guid: 6e2838527b04b40a0bbedd306274a6d9, type: 2}
+  - {fileID: 11400000, guid: 76c7b12da75c449ed81279115f31cccf, type: 2}
+  - {fileID: 11400000, guid: 8f84b6b1a085140eaa28f2d88d937c9d, type: 2}
+  - {fileID: 11400000, guid: 0408f88fb5bcb43b3978b8a2ec83ea8c, type: 2}
+  - {fileID: 11400000, guid: a7dd37096e06d4ae8b35cb18c8b022a5, type: 2}
 --- !u!4 &1225891955
 Transform:
   m_ObjectHideFlags: 0
