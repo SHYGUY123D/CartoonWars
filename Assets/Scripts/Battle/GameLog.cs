@@ -64,6 +64,11 @@ namespace InklineSiege.Battle
                 Add($"YOU sent {u.Def.displayName} #{u.Id}  (ink {inkBefore:0} -> {inkBefore - u.Def.inkCost:0})");
             }
             else if (testSpawn) { s.testSpawns++; Add($"BOT got {u.Def.displayName} #{u.Id}  (test spawn by you, Shift+number)"); }
+            else if (bm.Opponent != null)
+            {
+                s.inkSpent += u.Def.inkCost; us.ink += u.Def.inkCost;
+                Add($"BOT sent {u.Def.displayName} #{u.Id}  (ink {inkBefore:0} -> {inkBefore - u.Def.inkCost:0})");
+            }
             else Add($"BOT sent {u.Def.displayName} #{u.Id}");
         }
 
@@ -113,13 +118,14 @@ namespace InklineSiege.Battle
             Add($"{Name(u)} reached LEVEL {level}");
         }
 
-        public void InkWell(int level, int cost)
+        public void InkWell(Team team, int level, int cost)
         {
-            you.inkWells++; you.inkSpent += cost;
-            Add($"YOU upgraded Ink Well to {level} (cost {cost})");
+            var s = Stats(team);
+            s.inkWells++; s.inkSpent += cost;
+            Add($"{Side(team)} upgraded Ink Well to {level} (cost {cost})");
         }
 
-        public void Tower(string what) => Add($"YOUR tower {what}");
+        public void Tower(Team team, string what) => Add($"{Tower(team)} {what}");
 
         /// Call every frame: writes a snapshot of the battle every 30 seconds.
         public void Tick()
@@ -147,12 +153,12 @@ namespace InklineSiege.Battle
 
             var sb = new StringBuilder();
             sb.AppendLine("INKLINE SIEGE - GAME LOG");
-            sb.AppendLine($"Played: {started:yyyy-MM-dd HH:mm}   Stage: {(bm.Stage != null ? bm.Stage.displayName : "none")}   " +
+            sb.AppendLine($"Played: {started:yyyy-MM-dd HH:mm}   Opponent: {(bm.Opponent != null ? $"Bot Level {bm.Opponent.level} ({bm.Opponent.displayName})" : "classic waves")}   " +
                           $"Result: {(youWon ? "YOU WIN" : "BOT WINS")}   Length: {Clock}");
             sb.AppendLine($"Castles at the end: YOU {bm.PlayerCastle.hp:0}/{bm.PlayerCastle.maxHp:0}, BOT {bm.EnemyCastle.hp:0}/{bm.EnemyCastle.maxHp:0}");
             sb.AppendLine();
-            Summary(sb, "YOU", you);
-            Summary(sb, "BOT", bot);
+            Summary(sb, "YOU", you, bm.PlayerEco);
+            Summary(sb, "BOT", bot, bm.Opponent != null ? bm.EnemyEco : null);
             sb.AppendLine("================ TIMELINE ================");
             sb.Append(lines);
 
@@ -180,10 +186,12 @@ namespace InklineSiege.Battle
                 : $"{who} best unit: {best.Key} ({best.Value.unitDamage + best.Value.castleDamage:0} damage, {best.Value.kills} kills)";
         }
 
-        static void Summary(StringBuilder sb, string side, SideStats s)
+        static void Summary(StringBuilder sb, string side, SideStats s, SideEconomy eco)
         {
             sb.AppendLine($"================ {side} ================");
-            if (side == "YOU") sb.AppendLine($"Ink spent: {s.inkSpent:0}   Ink Well upgrades: {s.inkWells}");
+            if (eco != null)
+                sb.AppendLine($"Ink spent: {s.inkSpent:0}   Ink Well upgrades: {s.inkWells}   " +
+                              $"Ink WASTED at full: {eco.inkWasted:0} ({eco.secondsAtCap:0} s sitting at max)");
             if (s.testSpawns > 0) sb.AppendLine($"(includes {s.testSpawns} test spawns made with Shift+number)");
             sb.AppendLine($"{"Unit",-18}{"Sent",6}{"Kills",7}{"Lost",6}{"Dmg units",11}{"Dmg castle",12}{"Top lvl",9}");
             foreach (var kv in s.units.OrderByDescending(k => k.Value.unitDamage + k.Value.castleDamage))

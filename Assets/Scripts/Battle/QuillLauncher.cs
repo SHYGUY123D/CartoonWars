@@ -17,6 +17,9 @@ namespace InklineSiege.Battle
     public class QuillLauncher : MonoBehaviour
     {
         public Castle castle;
+        [Tooltip("On = you aim and toggle it. Off = a bot controls it.")]
+        public bool playerControlled = true;
+        int Dir => castle.team == Team.Ink ? 1 : -1;
         public float power = 2.2f;          // launch speed per Unity unit dragged
         public float maxSpeed = 17f;
         public const float Gravity = -9.8f;
@@ -30,7 +33,7 @@ namespace InklineSiege.Battle
         public bool Recharging { get; private set; }
         public float MaxX { get; private set; }
 
-        Vector2 aim = new Vector2(8f, 6f);   // launch velocity
+        Vector2 aim;   // launch velocity
         float nextShot;
         bool aiming;
         Vector2 pressScreen, aimAtPress;
@@ -47,14 +50,18 @@ namespace InklineSiege.Battle
                 dots.Add(d);
             }
             transform.position = castle.LauncherPoint;
+            aim = new Vector2(8f * Dir, 6f);
             Ammo = MaxAmmo;
             Shapes.Add(transform, "Barrel", Shapes.Circle, new Color(0.15f, 0.15f, 0.15f), Vector2.zero, new Vector2(0.45f, 0.45f), 3);
             Shapes.Add(transform, "AmmoBack", Shapes.Square, new Color(0, 0, 0, 0.5f), new Vector2(0, -0.45f), new Vector2(BarWidth + 0.06f, 0.14f), 4);
             ammoFill = Shapes.Add(transform, "AmmoFill", Shapes.Square, new Color(0.2f, 0.45f, 0.95f), new Vector2(0, -0.45f), new Vector2(BarWidth, 0.09f), 5);
 
             var bm = BattleManager.Instance;
-            MaxX = castle.X + S.towerMaxRange * (bm.EnemyCastle.X - castle.X);
-            // Dashed marker on the ground showing the tower's farthest reach.
+            var other = castle.team == Team.Ink ? bm.EnemyCastle : bm.PlayerCastle;
+            MaxX = castle.X + S.towerMaxRange * (other.X - castle.X);
+            if (!playerControlled) ammoFill.color = new Color(0.75f, 0.25f, 0.55f);
+            // Dashed marker on the ground showing your tower's farthest reach.
+            if (playerControlled)
             for (int i = 0; i < 6; i++)
                 Shapes.Add(bm.transform, "TowerRangeMark", Shapes.Square, new Color(0.2f, 0.45f, 0.95f, 0.45f),
                            new Vector2(MaxX, bm.groundY + 0.15f + i * 0.3f), new Vector2(0.05f, 0.16f), -4);
@@ -63,7 +70,25 @@ namespace InklineSiege.Battle
         public void Toggle()
         {
             IsOn = !IsOn; Recharging = false;
-            BattleManager.Instance?.Log?.Tower(IsOn ? $"turned ON (ammo {Ammo:0})" : $"turned OFF (ammo {Ammo:0})");
+            if (playerControlled) BattleManager.Instance?.Log?.Tower(castle.team, IsOn ? $"turned ON (ammo {Ammo:0})" : $"turned OFF (ammo {Ammo:0})");
+        }
+
+        /// For the bot: switch on or off.
+        public void SetOn(bool on) { if (on != IsOn) Toggle(); }
+
+        /// For the bot: aim so the shot lands near x (error = how far off it may be, in Unity units).
+        public void AimAt(float x, float error)
+        {
+            x += Random.Range(-error, error);
+            float ang = 55f * Mathf.Deg2Rad;
+            var dirV = new Vector2(Dir * Mathf.Cos(ang), Mathf.Sin(ang));
+            float lo = 0.5f, hi = maxSpeed;
+            for (int i = 0; i < 24; i++)
+            {
+                float mid = (lo + hi) / 2f;
+                if ((LandingX(dirV * mid) - x) * Dir < 0) lo = mid; else hi = mid;
+            }
+            aim = ClampToRange(dirV * lo);
         }
 
         void Update()
@@ -71,11 +96,14 @@ namespace InklineSiege.Battle
             var bm = BattleManager.Instance;
             var cam = Camera.main;
             UpdateAmmoBar();
-            if (bm == null || bm.IsOver || cam == null) { ShowDots(false); aiming = false; return; }
+            if (bm == null || bm.IsOver || !bm.Started) { ShowDots(false); aiming = false; return; }
 
-            var kb = Keyboard.current;
-            if (kb != null && kb.tKey.wasPressedThisFrame) Toggle();
-            HandleAimInput(cam);
+            if (playerControlled)
+            {
+                var kb = Keyboard.current;
+                if (kb != null && kb.tKey.wasPressedThisFrame) Toggle();
+                if (cam != null) HandleAimInput(cam);
+            }
 
             // Recharge only while OFF.
             if (!IsOn && Ammo < MaxAmmo) Ammo = Mathf.Min(MaxAmmo, Ammo + Time.deltaTime / S.towerRechargeSeconds);
@@ -86,10 +114,14 @@ namespace InklineSiege.Battle
             {
                 nextShot = Time.time + S.towerFireInterval;
                 Ammo -= 1f;
-                LauncherShell.Fire(transform.position, aim, S.towerDamage, S.towerSplashRadius, MaxX);
-                if (Ammo < 1f) { IsOn = false; Recharging = true; bm.Log?.Tower("ran out of ammo - switched off to recharge"); }   // empty: switch off and start recharging
+                LauncherShell.Fire(transform.position, aim, S.towerDamage, S.towerSplashRadius, MaxX, castle.team);
+                if (Ammo < 1f)   // empty: switch off and start recharging
+                {
+                    IsOn = false; Recharging = true;
+                    if (playerControlled) bm.Log?.Tower(castle.team, "ran out of ammo - switched off to recharge");
+                }
             }
-            ShowArc(aim, canFire);
+            if (playerControlled) ShowArc(aim, canFire); else ShowDots(false);
         }
 
         void HandleAimInput(Camera cam)
@@ -127,12 +159,12 @@ namespace InklineSiege.Battle
         /// Shrinks the launch speed (same angle) until the shot lands inside the tower's range.
         Vector2 ClampToRange(Vector2 v)
         {
-            if (LandingX(v) <= MaxX) return v;
+            if ((LandingX(v) - MaxX) * Dir <= 0) return v;
             float lo = 0f, hi = 1f;
             for (int i = 0; i < 20; i++)
             {
                 float mid = (lo + hi) / 2f;
-                if (LandingX(v * mid) <= MaxX) lo = mid; else hi = mid;
+                if ((LandingX(v * mid) - MaxX) * Dir <= 0) lo = mid; else hi = mid;
             }
             return v * lo;
         }
@@ -170,8 +202,10 @@ namespace InklineSiege.Battle
     {
         Vector2 velocity;
         float damage, radius, maxX;
+        Team team;
+        int Dir => team == Team.Ink ? 1 : -1;
 
-        public static void Fire(Vector3 from, Vector2 velocity, float damage, float radius, float maxX)
+        public static void Fire(Vector3 from, Vector2 velocity, float damage, float radius, float maxX, Team team)
         {
             var go = new GameObject("LauncherShell");
             go.transform.position = from;
@@ -180,6 +214,7 @@ namespace InklineSiege.Battle
             s.damage = damage;
             s.radius = radius;
             s.maxX = maxX;
+            s.team = team;
             Shapes.Add(go.transform, "Ink", Shapes.Circle, new Color(0.05f, 0.05f, 0.05f), Vector2.zero, new Vector2(0.26f, 0.26f), 35);
         }
 
@@ -190,21 +225,21 @@ namespace InklineSiege.Battle
             velocity += Vector2.up * QuillLauncher.Gravity * Time.deltaTime;
             transform.position += (Vector3)(velocity * Time.deltaTime);
 
-            bool hitEnemy = bm.Opponents(Team.Ink).Any(e => e != null && e.Alive &&
+            bool hitEnemy = bm.Opponents(team).Any(e => e != null && e.Alive &&
                             Mathf.Abs(e.X - transform.position.x) < e.halfWidth + 0.1f &&
                             transform.position.y < e.AimPoint.y + 0.6f && transform.position.y > bm.groundY);
-            if (hitEnemy || transform.position.y <= bm.groundY || transform.position.x > maxX)
+            if (hitEnemy || transform.position.y <= bm.groundY || (transform.position.x - maxX) * Dir > 0)
                 Explode(bm);
         }
 
         void Explode(BattleManager bm)
         {
-            foreach (var e in bm.Opponents(Team.Ink).ToArray())
+            foreach (var e in bm.Opponents(team).ToArray())
             {
                 if (e == null || !e.Alive) continue;
                 float gap = Mathf.Abs(e.X - transform.position.x) - e.halfWidth;
                 if (gap <= radius && transform.position.y < e.AimPoint.y + 1.5f)
-                    e.ReceiveHit(new HitInfo { attacker = null, damage = damage, type = HitType.Blunt, force = HitForce.Heavy, direction = 1 });
+                    e.ReceiveHit(new HitInfo { attacker = null, damage = damage, type = HitType.Blunt, force = HitForce.Heavy, direction = Dir });
             }
             Splat.At(new Vector3(transform.position.x, Mathf.Max(transform.position.y, bm.groundY + 0.1f), 0), radius);
             Destroy(gameObject);

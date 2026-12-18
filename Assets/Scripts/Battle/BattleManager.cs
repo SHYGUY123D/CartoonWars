@@ -36,6 +36,8 @@ namespace InklineSiege.Battle
         [SerializeField] HitReactionTable reactions;
         [Tooltip("Units on your spawn bar. Order = their 'Slot Order' number.")]
         [SerializeField] List<UnitDefinition> loadout = new List<UnitDefinition>();
+        [Header("Bot opponents (GameData/Bots), easiest first")]
+        [SerializeField] List<BotProfile> botLevels = new List<BotProfile>();
 
         public BattleSettings Settings => settings;
         public HitReactionTable Reactions => reactions;
@@ -45,15 +47,27 @@ namespace InklineSiege.Battle
         public float groundY => -3.2f;
         public float laneLength => settings.laneLength;
 
-        public float ink;
-        public int inkWellLevel;
-        public int population;
-        public float InkRate => settings.inkPerSecond + inkWellLevel * settings.inkWellRateBonus;
-        public float InkCap => settings.inkCap + inkWellLevel * settings.inkWellCapBonus;
+        // Each side has its own ink, Ink Well and army (same rules for you and the bot).
+        public SideEconomy PlayerEco { get; private set; }
+        public SideEconomy EnemyEco { get; private set; }
+        public SideEconomy Economy(Team t) => t == Team.Ink ? PlayerEco : EnemyEco;
+        public float ink { get => PlayerEco.ink; set => PlayerEco.ink = value; }
+        public int inkWellLevel => PlayerEco.inkWellLevel;
+        public int population => PlayerEco.population;
+        public float InkRate => PlayerEco.InkRate;
+        public float InkCap => PlayerEco.InkCap;
+
+        /// The bot you are playing against (null = the classic scripted waves).
+        public BotProfile Opponent { get; private set; }
+        public IReadOnlyList<BotProfile> BotLevels => botLevels;
+        /// False while the "choose your opponent" menu is showing.
+        public bool Started { get; private set; }
+        static int lastChoice = -2;   // remembered between games in one session (-1 = classic waves)
 
         public Castle PlayerCastle { get; private set; }
         public Castle EnemyCastle { get; private set; }
         public QuillLauncher Launcher { get; private set; }
+        public QuillLauncher EnemyLauncher { get; private set; }
         public bool IsOver => result != Result.None;
         public float BattleTime { get; private set; }
         public bool ShowDebug { get; set; } = true;
@@ -63,7 +77,6 @@ namespace InklineSiege.Battle
 
         readonly List<Combatant> inkSide = new List<Combatant>();
         readonly List<Combatant> smudgeSide = new List<Combatant>();
-        readonly Dictionary<UnitDefinition, float> readyAt = new Dictionary<UnitDefinition, float>();
         List<UnitDefinition> slots = new List<UnitDefinition>();
         bool fast;
 
@@ -81,10 +94,44 @@ namespace InklineSiege.Battle
                 settings = ScriptableObject.CreateInstance<BattleSettings>();
             }
             slots = loadout.Where(u => u != null).OrderBy(u => u.slotOrder).Take(8).ToList();
-            ink = settings.startInk;
+            PlayerEco = new SideEconomy(settings);
+            EnemyEco = new SideEconomy(settings);
             FloatingText.Items.Clear();
             Time.timeScale = settings.normalSpeed;
             BuildLane();
+            if (BotArena.Active)
+            {
+                // Bot-vs-bot training: draw nothing and run as fast as the computer can.
+                var cam = Camera.main;
+                if (cam != null) cam.cullingMask = 0;
+                QualitySettings.vSyncCount = 0;
+                Application.targetFrameRate = -1;
+                Time.captureDeltaTime = 1f / 30f;
+                ShowDebug = false;
+                StartBattle(BotArena.Smudge);
+            }
+        }
+
+        /// Starts the fight against a bot (or the classic waves when opponent is null).
+        public void StartBattle(BotProfile opponent)
+        {
+            if (Started) return;
+            Started = true;
+            Opponent = opponent;
+            if (opponent == null)
+            {
+                gameObject.AddComponent<WaveSpawner>().Init(stage);
+                return;
+            }
+            EnemyLauncher = new GameObject("EnemyQuillLauncher").AddComponent<QuillLauncher>();
+            EnemyLauncher.castle = EnemyCastle;
+            EnemyLauncher.playerControlled = false;
+            new GameObject("Bot (enemy)").AddComponent<BotPlayer>().Init(this, Team.Smudge, opponent, EnemyLauncher);
+            if (BotArena.Active)
+            {
+                Launcher.playerControlled = false;
+                new GameObject("Bot (left)").AddComponent<BotPlayer>().Init(this, Team.Ink, BotArena.Ink, Launcher);
+            }
         }
 
         void OnDestroy() { Log?.Dispose(); if (instance == this) instance = null; }
@@ -106,7 +153,6 @@ namespace InklineSiege.Battle
 
             Launcher = new GameObject("QuillLauncher").AddComponent<QuillLauncher>();
             Launcher.castle = PlayerCastle;
-            gameObject.AddComponent<WaveSpawner>().Init(stage);
         }
 
         Castle MakeCastle(string name, Team team, float x, float hitPoints)
@@ -124,16 +170,23 @@ namespace InklineSiege.Battle
         public void Unregister(Combatant c)
         {
             (c.team == Team.Ink ? inkSide : smudgeSide).Remove(c);
-            if (c is Unit u && u.team == Team.Ink) population -= u.Def.pop;
+            if (c is Unit u) Economy(u.team).population -= u.Def.pop;
         }
 
         void Update()
         {
             if (IsOver) return;
+            if (!Started) { Time.timeScale = 0f; return; }
             Time.timeScale = settings.normalSpeed * (fast ? settings.fastMultiplier : 1f);
             BattleTime += Time.deltaTime;
             Log.Tick();
-            ink = Mathf.Min(InkCap, ink + InkRate * Time.deltaTime);
+            PlayerEco.Tick(Time.deltaTime);
+            EnemyEco.Tick(Time.deltaTime);
+            if (BotArena.Active)
+            {
+                if (BattleTime >= BotArena.TimeLimit) FinishArena(true);
+                return;
+            }
 
             var kb = Keyboard.current;
             if (kb == null) return;
@@ -150,43 +203,55 @@ namespace InklineSiege.Battle
 
         // ---------- Spawning ----------
 
-        public bool CanSpawn(int slot)
+        /// Can this side buy this unit right now? (ink, cooldown, army size)
+        public bool CanSpawn(Team team, UnitDefinition d)
         {
-            var d = slots[slot];
-            return !IsOver && Time.time >= Ready(d) && ink >= d.inkCost && population + d.pop <= settings.popCap;
+            var e = Economy(team);
+            return Started && !IsOver && d != null && Time.time >= e.Ready(d) && e.ink >= d.inkCost && e.population + d.pop <= settings.popCap;
         }
 
-        float Ready(UnitDefinition d) => readyAt.TryGetValue(d, out var t) ? t : 0f;
-
-        public bool TrySpawn(int slot)
+        /// Buys a unit for this side (you or the bot). Returns null if it can't.
+        public Unit Buy(Team team, UnitDefinition d)
         {
-            if (slot < 0 || slot >= slots.Count || !CanSpawn(slot)) return false;
-            var d = slots[slot];
-            float inkBefore = ink;
-            ink -= d.inkCost;
-            population += d.pop;
-            readyAt[d] = Time.time + d.spawnCooldown;
-            var u = Unit.Spawn(d, Team.Ink, new Vector3(PlayerCastle.X + 1.5f, groundY, 0), settings.inkBodyColor);
+            if (!CanSpawn(team, d)) return null;
+            var e = Economy(team);
+            float inkBefore = e.ink;
+            e.ink -= d.inkCost;
+            e.inkSpent += d.inkCost;
+            e.population += d.pop;
+            e.readyAt[d] = Time.time + d.spawnCooldown;
+            var c = team == Team.Ink ? PlayerCastle : EnemyCastle;
+            var u = Unit.Spawn(d, team, new Vector3(c.X + (team == Team.Ink ? 1.5f : -1.5f), groundY, 0),
+                               team == Team.Ink ? settings.inkBodyColor : settings.smudgeBodyColor);
             Log.Spawned(u, inkBefore, false);
-            return true;
+            return u;
         }
+
+        public bool CanSpawn(int slot) => slot >= 0 && slot < slots.Count && CanSpawn(Team.Ink, slots[slot]);
+
+        public bool TrySpawn(int slot) => !BotArena.Active && slot >= 0 && slot < slots.Count && Buy(Team.Ink, slots[slot]) != null;
 
         /// testSpawn = sent with Shift+number for testing (marked in the game log).
         public Unit SpawnEnemy(UnitDefinition d, bool testSpawn = false)
         {
             if (IsOver || d == null) return null;
             var u = Unit.Spawn(d, Team.Smudge, new Vector3(EnemyCastle.X - 1.5f, groundY, 0), settings.smudgeBodyColor);
+            EnemyEco.population += d.pop;
             Log.Spawned(u, 0, testSpawn);
             return u;
         }
 
-        public bool TryUpgradeInkWell()
+        public bool TryUpgradeInkWell() => !BotArena.Active && TryUpgradeInkWell(Team.Ink);
+
+        public bool TryUpgradeInkWell(Team team)
         {
-            var costs = settings.inkWellCosts;
-            if (IsOver || inkWellLevel >= costs.Length || ink < costs[inkWellLevel]) return false;
-            ink -= costs[inkWellLevel];
-            inkWellLevel++;
-            Log.InkWell(inkWellLevel, costs[inkWellLevel - 1]);
+            var e = Economy(team);
+            int cost = e.NextWellCost;
+            if (!Started || IsOver || cost < 0 || e.ink < cost) return false;
+            e.ink -= cost;
+            e.inkSpent += cost;
+            e.inkWellLevel++;
+            Log.InkWell(team, e.inkWellLevel, cost);
             return true;
         }
 
@@ -194,9 +259,32 @@ namespace InklineSiege.Battle
         {
             if (IsOver) return;
             result = c.team == Team.Smudge ? Result.Won : Result.Lost;
+            if (BotArena.Active) { FinishArena(false); return; }
             Log.Finish(result == Result.Won);
             fast = false;
             Time.timeScale = settings.normalSpeed;
+        }
+
+        void FinishArena(bool timedOut)
+        {
+            if (timedOut)
+            {
+                float a = PlayerCastle.hp / PlayerCastle.maxHp, b = EnemyCastle.hp / EnemyCastle.maxHp;
+                result = a >= b ? Result.Won : Result.Lost;   // just so IsOver is true
+            }
+            int winner = 0;
+            if (!timedOut) winner = result == Result.Won ? 1 : -1;
+            else
+            {
+                float a = PlayerCastle.hp / PlayerCastle.maxHp, b = EnemyCastle.hp / EnemyCastle.maxHp;
+                winner = Mathf.Abs(a - b) < 0.02f ? 0 : (a > b ? 1 : -1);
+            }
+            BotArena.Finished?.Invoke(new ArenaResult
+            {
+                winner = winner, timedOut = timedOut, time = BattleTime,
+                inkCastle = PlayerCastle.hp / PlayerCastle.maxHp, smudgeCastle = EnemyCastle.hp / EnemyCastle.maxHp,
+                inkWasted = PlayerEco.inkWasted, smudgeWasted = EnemyEco.inkWasted,
+            });
         }
 
         // ---------- UI (simple placeholder, drawn with IMGUI) ----------
@@ -209,7 +297,7 @@ namespace InklineSiege.Battle
 
         void OnGUI()
         {
-            if (settings == null || PlayerCastle == null) return;
+            if (settings == null || PlayerCastle == null || BotArena.Active) return;
             float s = Screen.height / 1080f;
             GUI.matrix = Matrix4x4.Scale(new Vector3(s, s, 1));
             float W = Screen.width / s, H = 1080f;
@@ -224,12 +312,15 @@ namespace InklineSiege.Battle
                 debugStyle.normal.textColor = Color.white;
             }
 
+            if (!Started) { DrawOpponentPicker(W); return; }
             if (ShowDebug) DrawDebugOverlay(s);
             FloatingText.Draw(Camera.main, s);
 
             // Top: castle health, Ink, army, time, minimap.
             GUI.Label(new Rect(20, 12, 600, 36), $"Your castle  {Mathf.CeilToInt(PlayerCastle.hp)} / {PlayerCastle.maxHp}", label);
             GUI.Label(new Rect(W - 620, 12, 600, 36), $"Enemy castle  {Mathf.CeilToInt(EnemyCastle.hp)} / {EnemyCastle.maxHp}", new GUIStyle(label) { alignment = TextAnchor.UpperRight });
+            GUI.Label(new Rect(W - 820, 50, 800, 36), Opponent != null ? $"Bot: Level {Opponent.level} {Opponent.displayName}   (ink {EnemyEco.ink:0})" : "Classic waves",
+                      new GUIStyle(small) { alignment = TextAnchor.UpperRight });
             GUI.Label(new Rect(20, 50, 800, 36), $"Ink  {Mathf.FloorToInt(ink)} / {InkCap}   (+{InkRate}/s)      Army  {population} / {settings.popCap}", label);
             string stageName = stage != null ? stage.displayName : "No stage";
             GUI.Label(new Rect(20, 86, 1400, 30), $"{stageName}  ·  {Mathf.FloorToInt(BattleTime / 60)}:{Mathf.FloorToInt(BattleTime % 60):00}  ·  drag = aim tower, T = tower on/off  ·  Shift+number = send for ENEMY  ·  F1 = debug info", small);
@@ -244,7 +335,7 @@ namespace InklineSiege.Battle
                 GUI.enabled = CanSpawn(i);
                 if (GUI.Button(r, $"[{i + 1}] {d.displayName}\n{d.inkCost} ink", button)) TrySpawn(i);
                 GUI.enabled = true;
-                float left = Ready(d) - Time.time;
+                float left = PlayerEco.Ready(d) - Time.time;
                 if (left > 0 && d.spawnCooldown > 0)
                 {
                     float frac = Mathf.Clamp01(left / d.spawnCooldown);
@@ -294,6 +385,28 @@ namespace InklineSiege.Battle
                 if (GUI.Button(new Rect(W / 2 - 150, 590, 300, 60), "Play again", button))
                     SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
             }
+        }
+
+        void DrawOpponentPicker(float W)
+        {
+            GUI.Box(new Rect(W / 2 - 380, 160, 760, 760), GUIContent.none);
+            GUI.Box(new Rect(W / 2 - 380, 160, 760, 760), GUIContent.none);
+            var title = new GUIStyle(big) { fontSize = 52 };
+            title.normal.textColor = Color.white;
+            GUI.Label(new Rect(W / 2 - 380, 180, 760, 80), "Choose your opponent", title);
+            float y = 290;
+            for (int i = 0; i < botLevels.Count; i++)
+            {
+                var b = botLevels[i];
+                if (b == null) continue;
+                string text = $"Level {b.level}  -  {b.displayName}";
+                if (lastChoice == i) text = "> " + text + " <";
+                if (GUI.Button(new Rect(W / 2 - 300, y, 600, 80), text, button)) { lastChoice = i; StartBattle(b); }
+                y += 95;
+            }
+            string classic = "Classic waves (scripted, no ink)";
+            if (lastChoice == -1) classic = "> " + classic + " <";
+            if (GUI.Button(new Rect(W / 2 - 300, y + 10, 600, 70), classic, button)) { lastChoice = -1; StartBattle(null); }
         }
 
         /// Shows each unit's level, HP, XP and damage ledger above its head (F1 to hide).
