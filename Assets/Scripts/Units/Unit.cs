@@ -295,7 +295,6 @@ namespace InklineSiege.Units
             if (kb > 0) Push(hit.direction, kb);
             Freeze(rule.hitStop);
             if (hit.attacker != null) hit.attacker.Freeze(rule.hitStop);
-            if (rule.screenShake) BattleCamera.Shake(0.06f, 0.12f);
 
             if (hp <= 0) { hp = 0; Die(hit.direction); }
             return dmg;

@@ -20,7 +20,6 @@ MonoBehaviour:
     knockback: 8
     interruptsWindup: 0
     hitStop: 0.03
-    screenShake: 0
   - label: Slash, heavy
     hitType: 0
     force: 1
@@ -28,7 +27,6 @@ MonoBehaviour:
     knockback: 25
     interruptsWindup: 1
     hitStop: 0.06
-    screenShake: 1
   - label: Blunt, light
     hitType: 1
     force: 0
@@ -36,7 +34,6 @@ MonoBehaviour:
     knockback: 20
     interruptsWindup: 1
     hitStop: 0.04
-    screenShake: 0
   - label: 'Blunt, heavy (club): big stagger + knockback'
     hitType: 1
     force: 1
@@ -44,7 +41,6 @@ MonoBehaviour:
     knockback: 40
     interruptsWindup: 1
     hitStop: 0.07
-    screenShake: 1
   - label: 'Pierce, light (pitchfork): short push, held at reach'
     hitType: 2
     force: 0
@@ -52,7 +48,6 @@ MonoBehaviour:
     knockback: 15
     interruptsWindup: 0
     hitStop: 0.03
-    screenShake: 0
   - label: Pierce, heavy
     hitType: 2
     force: 1
@@ -60,7 +55,6 @@ MonoBehaviour:
     knockback: 25
     interruptsWindup: 1
     hitStop: 0.05
-    screenShake: 0
   - label: Projectile, light (pebble)
     hitType: 3
     force: 0
@@ -68,7 +62,6 @@ MonoBehaviour:
     knockback: 4
     interruptsWindup: 0
     hitStop: 0.02
-    screenShake: 0
   - label: Projectile, heavy
     hitType: 3
     force: 1
@@ -76,7 +69,6 @@ MonoBehaviour:
     knockback: 12
     interruptsWindup: 0
     hitStop: 0.03
-    screenShake: 0
   - label: Shove, light
     hitType: 4
     force: 0
@@ -84,7 +76,6 @@ MonoBehaviour:
     knockback: 30
     interruptsWindup: 1
     hitStop: 0.04
-    screenShake: 0
   - label: 'Shove, heavy (door): push back + cancel wind-up'
     hitType: 4
     force: 1
@@ -92,4 +83,3 @@ MonoBehaviour:
     knockback: 45
     interruptsWindup: 1
     hitStop: 0.05
-    screenShake: 1

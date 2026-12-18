@@ -24,8 +24,6 @@ namespace InklineSiege.Units
             public bool interruptsWindup;
             [Tooltip("Attacker and victim freeze for this many seconds on impact (hit-stop). Makes hits feel heavy.")]
             [Range(0f, 0.15f)] public float hitStop = 0.03f;
-            [Tooltip("Shake the camera a little.")]
-            public bool screenShake;
         }
 
         public List<Rule> rules = new List<Rule>();

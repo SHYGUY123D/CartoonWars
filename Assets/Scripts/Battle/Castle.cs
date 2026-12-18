@@ -13,11 +13,9 @@ namespace InklineSiege.Battle
         public override Rect Hurtbox => new Rect(X - Width / 2f, transform.position.y, Width, Height);
 
         SpriteRenderer hpFill;
-        float shake, baseX;
 
         public void Build(Team side, float hitPoints)
         {
-            baseX = transform.localPosition.x;
             team = side;
             maxHp = hp = hitPoints;
             halfWidth = Width / 2f;
@@ -42,12 +40,6 @@ namespace InklineSiege.Battle
             hpFill.transform.localScale = new Vector3(Width * f, 0.17f, 1);
             hpFill.transform.localPosition = new Vector3(-Width * (1 - f) / 2f, Height + 2.2f, 0);
             hpFill.color = f > 0.3f ? new Color(0.2f, 0.75f, 0.3f) : new Color(0.9f, 0.25f, 0.2f);
-            if (shake > 0)
-            {
-                shake -= Time.deltaTime;
-                float x = shake > 0 ? baseX + Mathf.Sin(shake * 80f) * 0.04f : baseX;
-                transform.localPosition = new Vector3(x, transform.localPosition.y, 0);
-            }
         }
 
         public override float ReceiveHit(HitInfo hit)
@@ -55,7 +47,6 @@ namespace InklineSiege.Battle
             if (!Alive) return 0;
             float dmg = Mathf.Min(hit.damage, hp);
             hp -= dmg;
-            shake = 0.15f;
             if (hp <= 0)
             {
                 hp = 0;

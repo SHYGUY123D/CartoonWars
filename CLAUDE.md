@@ -8,6 +8,9 @@ Full design: `Docs/Inkline Siege Game Design Document v0.1.docx` (plain-text cop
 Andrew's working title was "Cartoon Wars", but that is the name of an existing game, so the project
 uses the design doc's own original name, Inkline Siege.
 
+## Andrew's hard rules for this game
+- **NEVER any screen shake or shaking on hit** (no camera shake, no castle wobble, not even as an option). Removed 2026-12-18.
+
 ## Team
 - Andrew (GitHub: SHYGUY123D) — owner. Separate game from DevWorld: never mix notes or code.
 
@@ -55,7 +58,7 @@ uses the design doc's own original name, Inkline Siege.
 - XP from kills split by damage share (DamageLedger on the victim, overkill capped, dead attackers' share dropped).
 - Levels 1-4 from XP thresholds, `Unit.LevelUp` event; evolved forms are placeholders (stat multiplier + bigger + stars).
 - Wind-up / strike / recovery attacks; damage on the strike. Reactions from HitReactions: stagger, knockback,
-  wind-up interrupts, hit-stop, screen shake. Door Guy front shield, pebbles are real objects, weapon clash (CLANG).
+  wind-up interrupts, hit-stop (no screen shake, ever). Door Guy front shield, pebbles are real objects, weapon clash (CLANG).
 - Debug overlay (F1). Shift+1-6 spawns for the enemy.
 - **Character files (2026-12-18):** each unit's drawing is a prefab in `GameData/Characters` (UnitDefinition.look),
   made by `Inkline Siege > Characters > Make Character Files` (CharacterTools.cs) in the rest pose. UnitRig finds bones

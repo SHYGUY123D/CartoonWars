@@ -14,14 +14,7 @@ namespace InklineSiege.Battle
         Camera cam;
         Vector2 lastMouse;
         float baseY;
-        static float shakeAmount, shakeUntil;
-
-        /// Small screen shake for heavy hits.
-        public static void Shake(float amount, float seconds)
-        {
-            shakeAmount = Mathf.Max(amount, Time.unscaledTime < shakeUntil ? shakeAmount : 0f);
-            shakeUntil = Mathf.Max(shakeUntil, Time.unscaledTime + seconds);
-        }
+        // No screen shake in this game, ever (Andrew's rule).
 
         void Start()
         {
@@ -63,9 +56,7 @@ namespace InklineSiege.Battle
             }
 
             float x = Mathf.Clamp(transform.position.x + dx, HalfWidth - 1f, bm.laneLength - HalfWidth + 1f);
-            float y = baseY;
-            if (Time.unscaledTime < shakeUntil) y += Random.Range(-shakeAmount, shakeAmount);
-            transform.position = new Vector3(x, y, transform.position.z);
+            transform.position = new Vector3(x, baseY, transform.position.z);
         }
     }
 }
