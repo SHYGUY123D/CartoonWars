@@ -1,4 +1,5 @@
 using InklineSiege.Core;
+using InklineSiege.Units;
 using UnityEngine;
 
 namespace InklineSiege.Battle
@@ -11,15 +12,13 @@ namespace InklineSiege.Battle
         public override Vector3 AimPoint => transform.position + Vector3.up * (Height * 0.5f);
 
         SpriteRenderer hpFill;
-        float flash, baseX;
+        float shake, baseX;
 
         public void Build(Team side, float hitPoints)
         {
             baseX = transform.localPosition.x;
             team = side;
             maxHp = hp = hitPoints;
-            armor = 0;
-            armorClass = ArmorClass.Construct;
             halfWidth = Width / 2f;
 
             Color wall = side == Team.Ink ? new Color(0.12f, 0.12f, 0.12f) : new Color(0.62f, 0.18f, 0.75f);
@@ -42,16 +41,26 @@ namespace InklineSiege.Battle
             hpFill.transform.localScale = new Vector3(Width * f, 0.17f, 1);
             hpFill.transform.localPosition = new Vector3(-Width * (1 - f) / 2f, Height + 2.2f, 0);
             hpFill.color = f > 0.3f ? new Color(0.2f, 0.75f, 0.3f) : new Color(0.9f, 0.25f, 0.2f);
-            if (flash > 0)
+            if (shake > 0)
             {
-                flash -= Time.deltaTime;
-                transform.localPosition = new Vector3(baseX + Mathf.Sin(flash * 80f) * 0.04f, transform.localPosition.y, 0);
-                if (flash <= 0) transform.localPosition = new Vector3(baseX, transform.localPosition.y, 0);
+                shake -= Time.deltaTime;
+                float x = shake > 0 ? baseX + Mathf.Sin(shake * 80f) * 0.04f : baseX;
+                transform.localPosition = new Vector3(x, transform.localPosition.y, 0);
             }
         }
 
-        protected override void OnDamaged(float dmg) => flash = 0.15f;
-
-        protected override void Die() => BattleManager.Instance.OnCastleDestroyed(this);
+        public override float ReceiveHit(HitInfo hit)
+        {
+            if (!Alive) return 0;
+            float dmg = Mathf.Min(hit.damage, hp);
+            hp -= dmg;
+            shake = 0.15f;
+            if (hp <= 0)
+            {
+                hp = 0;
+                BattleManager.Instance.OnCastleDestroyed(this);
+            }
+            return dmg;
+        }
     }
 }

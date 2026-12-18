@@ -1,7 +1,0 @@
-{
-  "id": "highlighter_hound", "family": "smudge", "role": "dps", "body": "quadruped", "color": "#B5E61D", "height": 0.85,
-  "forms": [
-    { "form": "t1", "name": "Highlighter Hound", "hp": 45, "atk": 8, "atkSpeed": 1.5, "range": 30, "move": 130,
-      "armor": 0, "armorClass": "beast", "dmgType": "slash" }
-  ]
-}

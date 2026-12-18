@@ -1,0 +1,34 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: db365e48ad10b4aa7abfcc9809d44183, type: 3}
+  m_Name: BattleSettings
+  m_EditorClassIdentifier: Assembly-CSharp::InklineSiege.Battle.BattleSettings
+  laneLength: 46
+  normalSpeed: 1.75
+  fastMultiplier: 2
+  playerCastleHp: 1500
+  enemyCastleHp: 1500
+  startInk: 30
+  inkPerSecond: 5
+  inkCap: 150
+  inkWellCosts: 280000003c0000005000000064000000780000008c000000i
+  inkWellRateBonus: 2
+  inkWellCapBonus: 50
+  popCap: 40
+  towerFireInterval: 0.5
+  towerDamage: 10
+  towerSplashRadius: 0.8
+  towerMaxAmmo: 60
+  towerRechargeSeconds: 0.5
+  towerMaxRange: 0.75
+  inkBodyColor: {r: 0.08, g: 0.08, b: 0.08, a: 1}
+  smudgeBodyColor: {r: 0.85, g: 0.2, b: 0.6, a: 1}

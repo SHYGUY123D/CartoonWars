@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using InklineSiege.Core;
+using InklineSiege.Effects;
 using InklineSiege.Units;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -9,7 +10,8 @@ using UnityEngine.SceneManagement;
 namespace InklineSiege.Battle
 {
     /// Runs one battle: builds the lane and castles, owns Ink, the population cap, spawning,
-    /// win/lose checks and the on-screen battle UI.
+    /// win/lose checks, the on-screen battle UI and the debug overlay.
+    /// All its numbers come from the files dragged into its slots (BattleSettings, Stage, HitReactions, units).
     public class BattleManager : MonoBehaviour
     {
         // Unity's fast "Enter Play Mode" (no domain reload) keeps static values between plays, so the
@@ -28,59 +30,56 @@ namespace InklineSiege.Battle
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => instance = null;
 
-        [Header("Stage")]
-        public string stageId = "stage_01";
-        [Tooltip("Unit ids in the 8 loadout slots (keys 1-8).")]
-        public string[] loadout = { "scribbler", "pencil_archer", "doodle_hound", "spearling", "slinger" };
+        [Header("Game data (drag files from Assets/GameData)")]
+        [SerializeField] BattleSettings settings;
+        [SerializeField] StageDefinition stage;
+        [SerializeField] HitReactionTable reactions;
+        [Tooltip("Units on your spawn bar. Order = their 'Slot Order' number.")]
+        [SerializeField] List<UnitDefinition> loadout = new List<UnitDefinition>();
 
-        [Header("Lane")]
-        public float laneLength = 46f;     // about 2.4 screens of 1920 px (was 3; Andrew wanted the castles closer)
-        public float groundY = -3.2f;
+        public BattleSettings Settings => settings;
+        public HitReactionTable Reactions => reactions;
+        public float groundY => -3.2f;
+        public float laneLength => settings.laneLength;
 
-        [Header("Ink")]
-        public float ink = 100;
-        public float inkRate = 10;
-        public float inkCap = 300;
+        public float ink;
         public int inkWellLevel;
-        public static readonly int[] InkWellCost = { 100, 150, 200, 250, 300, 350 };
-        public const float InkWellRateBonus = 3f, InkWellCapBonus = 100f;   // per level (tuning guess)
-
-        [Header("Game speed")]
-        [Tooltip("Normal play speed (1 = real time). Andrew asked for 1.75.")]
-        public float normalSpeed = 1.75f;
-        [Tooltip("The speed button multiplies normal speed by this.")]
-        public float fastMultiplier = 2f;
-
-        [Header("Population")]
-        public int popCap = 40;
         public int population;
+        public float InkRate => settings.inkPerSecond + inkWellLevel * settings.inkWellRateBonus;
+        public float InkCap => settings.inkCap + inkWellLevel * settings.inkWellCapBonus;
 
         public Castle PlayerCastle { get; private set; }
         public Castle EnemyCastle { get; private set; }
         public QuillLauncher Launcher { get; private set; }
         public bool IsOver => result != Result.None;
         public float BattleTime { get; private set; }
+        public bool ShowDebug { get; set; } = true;
 
         enum Result { None, Won, Lost }
         Result result;
 
         readonly List<Combatant> inkSide = new List<Combatant>();
         readonly List<Combatant> smudgeSide = new List<Combatant>();
-        readonly Dictionary<string, float> readyAt = new Dictionary<string, float>();
-        List<UnitDef> slots;
-        StageDef stage;
+        readonly Dictionary<UnitDefinition, float> readyAt = new Dictionary<UnitDefinition, float>();
+        List<UnitDefinition> slots = new List<UnitDefinition>();
         bool fast;
 
         public IReadOnlyList<Combatant> Opponents(Team team) => team == Team.Ink ? smudgeSide : inkSide;
         public IReadOnlyList<Combatant> Allies(Team team) => team == Team.Ink ? inkSide : smudgeSide;
+        public IReadOnlyList<UnitDefinition> Slots => slots;
 
         void Awake()
         {
             Instance = this;
-            Time.timeScale = normalSpeed;
-            Data.Load(true);
-            stage = Data.Stages.TryGetValue(stageId, out var s) ? s : new StageDef { id = stageId, name = "Test" };
-            slots = loadout.Where(id => Data.Units.ContainsKey(id)).Select(id => Data.Units[id]).Take(8).ToList();
+            if (settings == null)
+            {
+                Debug.LogError("[Battle] No Battle Settings file in the BattleManager's slot. Using defaults.");
+                settings = ScriptableObject.CreateInstance<BattleSettings>();
+            }
+            slots = loadout.Where(u => u != null).OrderBy(u => u.slotOrder).Take(8).ToList();
+            ink = settings.startInk;
+            FloatingText.Items.Clear();
+            Time.timeScale = settings.normalSpeed;
             BuildLane();
         }
 
@@ -89,7 +88,7 @@ namespace InklineSiege.Battle
         void BuildLane()
         {
             var lane = new GameObject("Lane").transform;
-            // Notebook paper: faint blue lines and a red margin line, plus a black ground line.
+            // Notebook paper: faint blue lines, plus a black ground line.
             for (int i = 0; i < 9; i++)
                 Shapes.Add(lane, "PaperLine", Shapes.Square, new Color(0.55f, 0.7f, 0.9f, 0.35f),
                            new Vector2(laneLength / 2f, groundY + 0.9f + i * 0.9f), new Vector2(laneLength + 40f, 0.03f), -10);
@@ -98,8 +97,8 @@ namespace InklineSiege.Battle
             Shapes.Add(lane, "Dirt", Shapes.Square, new Color(0.85f, 0.82f, 0.74f), new Vector2(laneLength / 2f, groundY - 2.5f),
                        new Vector2(laneLength + 40f, 5f), -6);
 
-            PlayerCastle = MakeCastle("PlayerCastle", Team.Ink, 1.5f, stage.playerCastleHp);
-            EnemyCastle = MakeCastle("EnemyCastle", Team.Smudge, laneLength - 1.5f, stage.enemyCastleHp);
+            PlayerCastle = MakeCastle("PlayerCastle", Team.Ink, 1.5f, settings.playerCastleHp);
+            EnemyCastle = MakeCastle("EnemyCastle", Team.Smudge, laneLength - 1.5f, settings.enemyCastleHp);
 
             Launcher = new GameObject("QuillLauncher").AddComponent<QuillLauncher>();
             Launcher.castle = PlayerCastle;
@@ -121,62 +120,62 @@ namespace InklineSiege.Battle
         public void Unregister(Combatant c)
         {
             (c.team == Team.Ink ? inkSide : smudgeSide).Remove(c);
-            if (c is Unit u && u.team == Team.Ink) population -= u.Pop;
+            if (c is Unit u && u.team == Team.Ink) population -= u.Def.pop;
         }
 
         void Update()
         {
             if (IsOver) return;
+            Time.timeScale = settings.normalSpeed * (fast ? settings.fastMultiplier : 1f);
             BattleTime += Time.deltaTime;
-            ink = Mathf.Min(inkCap, ink + inkRate * Time.deltaTime);
+            ink = Mathf.Min(InkCap, ink + InkRate * Time.deltaTime);
 
             var kb = Keyboard.current;
             if (kb == null) return;
+            bool shift = kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed;
             for (int i = 0; i < slots.Count; i++)
-                if (kb[Key.Digit1 + i].wasPressedThisFrame) TrySpawn(i);
+                if (kb[Key.Digit1 + i].wasPressedThisFrame)
+                {
+                    if (shift) SpawnEnemy(slots[i]);   // test: Shift + number sends that unit for the ENEMY
+                    else TrySpawn(i);
+                }
             if (kb.uKey.wasPressedThisFrame) TryUpgradeInkWell();
+            if (kb.f1Key.wasPressedThisFrame) ShowDebug = !ShowDebug;
         }
 
         // ---------- Spawning ----------
 
-        public bool CanSpawn(int slot, out string reason)
+        public bool CanSpawn(int slot)
         {
-            reason = null;
-            var f = slots[slot].Form("t1");
-            if (IsOver) reason = "";
-            else if (Time.time < Ready(slot)) reason = "cooldown";
-            else if (ink < f.ink) reason = "ink";
-            else if (population + f.pop > popCap) reason = "full";
-            return reason == null;
+            var d = slots[slot];
+            return !IsOver && Time.time >= Ready(d) && ink >= d.inkCost && population + d.pop <= settings.popCap;
         }
 
-        float Ready(int slot) => readyAt.TryGetValue(slots[slot].id, out var t) ? t : 0f;
+        float Ready(UnitDefinition d) => readyAt.TryGetValue(d, out var t) ? t : 0f;
 
         public bool TrySpawn(int slot)
         {
-            if (slot < 0 || slot >= slots.Count || !CanSpawn(slot, out _)) return false;
-            var def = slots[slot];
-            var f = def.Form("t1");
-            ink -= f.ink;
-            population += f.pop;
-            readyAt[def.id] = Time.time + f.cooldown;
-            Unit.Spawn(def, "t1", Team.Ink, new Vector3(PlayerCastle.X + 1.5f, groundY, 0));
+            if (slot < 0 || slot >= slots.Count || !CanSpawn(slot)) return false;
+            var d = slots[slot];
+            ink -= d.inkCost;
+            population += d.pop;
+            readyAt[d] = Time.time + d.spawnCooldown;
+            Unit.Spawn(d, Team.Ink, new Vector3(PlayerCastle.X + 1.5f, groundY, 0), settings.inkBodyColor);
             return true;
         }
 
-        public Unit SpawnEnemy(string enemyId)
+        public Unit SpawnEnemy(UnitDefinition d)
         {
-            if (IsOver || !Data.Enemies.TryGetValue(enemyId, out var def)) return null;
-            return Unit.Spawn(def, "t1", Team.Smudge, new Vector3(EnemyCastle.X - 1.5f, groundY, 0));
+            if (IsOver || d == null) return null;
+            return Unit.Spawn(d, Team.Smudge, new Vector3(EnemyCastle.X - 1.5f, groundY, 0), settings.smudgeBodyColor);
         }
 
         public bool TryUpgradeInkWell()
         {
-            if (IsOver || inkWellLevel >= InkWellCost.Length || ink < InkWellCost[inkWellLevel]) return false;
-            ink -= InkWellCost[inkWellLevel];
+            var costs = settings.inkWellCosts;
+            if (IsOver || inkWellLevel >= costs.Length || ink < costs[inkWellLevel]) return false;
+            ink -= costs[inkWellLevel];
             inkWellLevel++;
-            inkRate += InkWellRateBonus;
-            inkCap += InkWellCapBonus;
             return true;
         }
 
@@ -185,20 +184,20 @@ namespace InklineSiege.Battle
             if (IsOver) return;
             result = c.team == Team.Smudge ? Result.Won : Result.Lost;
             fast = false;
-            Time.timeScale = normalSpeed;
+            Time.timeScale = settings.normalSpeed;
         }
 
         // ---------- UI (simple placeholder, drawn with IMGUI) ----------
 
-        GUIStyle label, big, button, small;
+        GUIStyle label, big, button, small, debugStyle;
         const float BarHeight = 130f;
 
-        /// True when the mouse is over the bottom button bar (so the launcher ignores the click).
+        /// True when the mouse is over the bottom button bar (so the tower aim ignores the click).
         public static bool PointerOverBar(Vector2 screenPos) => screenPos.y < BarHeight * Screen.height / 1080f;
 
         void OnGUI()
         {
-            if (slots == null) return;
+            if (settings == null || PlayerCastle == null) return;
             float s = Screen.height / 1080f;
             GUI.matrix = Matrix4x4.Scale(new Vector3(s, s, 1));
             float W = Screen.width / s, H = 1080f;
@@ -209,59 +208,60 @@ namespace InklineSiege.Battle
                 small = new GUIStyle(label) { fontSize = 20, fontStyle = FontStyle.Normal };
                 big = new GUIStyle(label) { fontSize = 72, alignment = TextAnchor.MiddleCenter };
                 button = new GUIStyle(GUI.skin.button) { fontSize = 20, wordWrap = true };
+                debugStyle = new GUIStyle(GUI.skin.box) { fontSize = 13, alignment = TextAnchor.UpperLeft, wordWrap = false };
+                debugStyle.normal.textColor = Color.white;
             }
 
-            // Top: castle health, Ink, population, time, minimap.
+            if (ShowDebug) DrawDebugOverlay(s);
+            FloatingText.Draw(Camera.main, s);
+
+            // Top: castle health, Ink, army, time, minimap.
             GUI.Label(new Rect(20, 12, 600, 36), $"Your castle  {Mathf.CeilToInt(PlayerCastle.hp)} / {PlayerCastle.maxHp}", label);
-            var rt = new Rect(W - 620, 12, 600, 36);
-            GUI.Label(rt, $"Enemy castle  {Mathf.CeilToInt(EnemyCastle.hp)} / {EnemyCastle.maxHp}", new GUIStyle(label) { alignment = TextAnchor.UpperRight });
-            GUI.Label(new Rect(20, 50, 700, 36), $"Ink  {Mathf.FloorToInt(ink)} / {inkCap}   (+{inkRate}/s)      Army  {population} / {popCap}", label);
-            GUI.Label(new Rect(20, 86, 900, 30), $"{stage.name}   ·   {Mathf.FloorToInt(BattleTime / 60)}:{Mathf.FloorToInt(BattleTime % 60):00}   ·   drag the mouse to aim the tower, T = tower on/off   ·   arrows / A-D / right-drag to look", small);
+            GUI.Label(new Rect(W - 620, 12, 600, 36), $"Enemy castle  {Mathf.CeilToInt(EnemyCastle.hp)} / {EnemyCastle.maxHp}", new GUIStyle(label) { alignment = TextAnchor.UpperRight });
+            GUI.Label(new Rect(20, 50, 800, 36), $"Ink  {Mathf.FloorToInt(ink)} / {InkCap}   (+{InkRate}/s)      Army  {population} / {settings.popCap}", label);
+            string stageName = stage != null ? stage.displayName : "No stage";
+            GUI.Label(new Rect(20, 86, 1400, 30), $"{stageName}  ·  {Mathf.FloorToInt(BattleTime / 60)}:{Mathf.FloorToInt(BattleTime % 60):00}  ·  drag = aim tower, T = tower on/off  ·  Shift+number = send for ENEMY  ·  F1 = debug info", small);
             DrawMinimap(new Rect(W / 2 - 300, 16, 600, 26));
 
             // Bottom: spawn buttons.
             GUI.Box(new Rect(0, H - BarHeight, W, BarHeight), GUIContent.none);
             for (int i = 0; i < slots.Count; i++)
             {
-                var f = slots[i].Form("t1");
-                var r = new Rect(16 + i * 176, H - BarHeight + 12, 166, BarHeight - 24);
-                bool ok = CanSpawn(i, out var why);
-                GUI.enabled = ok;
-                if (GUI.Button(r, $"[{i + 1}] {f.name}\n{f.ink} ink", button)) TrySpawn(i);
+                var d = slots[i];
+                var r = new Rect(16 + i * 150, H - BarHeight + 12, 142, BarHeight - 24);
+                GUI.enabled = CanSpawn(i);
+                if (GUI.Button(r, $"[{i + 1}] {d.displayName}\n{d.inkCost} ink", button)) TrySpawn(i);
                 GUI.enabled = true;
-                float left = Ready(i) - Time.time;
-                if (left > 0)
+                float left = Ready(d) - Time.time;
+                if (left > 0 && d.spawnCooldown > 0)
                 {
-                    float frac = Mathf.Clamp01(left / f.cooldown);
+                    float frac = Mathf.Clamp01(left / d.spawnCooldown);
                     GUI.Box(new Rect(r.x, r.y + r.height * (1 - frac), r.width, r.height * frac), GUIContent.none);
                 }
             }
 
-            // Bottom right: tower toggle + ammo, Ink Well upgrade and speed toggle.
+            // Bottom right: tower toggle + ammo, Ink Well upgrade, speed toggle, debug toggle.
             if (Launcher != null)
             {
-                var tr = new Rect(W - 640, H - BarHeight + 12, 230, BarHeight - 24);
-                string state = Launcher.IsOn ? "ON" : Launcher.Ammo < Launcher.maxAmmo ? (Launcher.Recharging ? "EMPTY - charging" : "OFF - charging") : "OFF";
-                if (GUI.Button(tr, $"[T] Tower: {state}\nAmmo {Mathf.FloorToInt(Launcher.Ammo)} / {Launcher.maxAmmo}", button)) Launcher.Toggle();
-                float af = Mathf.Clamp01(Launcher.Ammo / Launcher.maxAmmo);
+                var tr = new Rect(W - 700, H - BarHeight + 12, 220, BarHeight - 24);
+                string state = Launcher.IsOn ? "ON" : Launcher.Ammo < Launcher.MaxAmmo ? (Launcher.Recharging ? "EMPTY - charging" : "OFF - charging") : "OFF";
+                if (GUI.Button(tr, $"[T] Tower: {state}\nAmmo {Mathf.FloorToInt(Launcher.Ammo)} / {Launcher.MaxAmmo}", button)) Launcher.Toggle();
                 var old = GUI.color;
                 GUI.color = Launcher.IsOn ? new Color(0.2f, 0.45f, 0.95f) : new Color(0.95f, 0.55f, 0.15f);
-                GUI.DrawTexture(new Rect(tr.x + 10, tr.yMax - 16, (tr.width - 20) * af, 8), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(tr.x + 10, tr.yMax - 16, (tr.width - 20) * Mathf.Clamp01(Launcher.Ammo / Launcher.MaxAmmo), 8), Texture2D.whiteTexture);
                 GUI.color = old;
             }
-            var wr = new Rect(W - 400, H - BarHeight + 12, 220, BarHeight - 24);
-            if (inkWellLevel < InkWellCost.Length)
+            var costs = settings.inkWellCosts;
+            var wr = new Rect(W - 470, H - BarHeight + 12, 200, BarHeight - 24);
+            if (inkWellLevel < costs.Length)
             {
-                GUI.enabled = !IsOver && ink >= InkWellCost[inkWellLevel];
-                if (GUI.Button(wr, $"[U] Ink Well {inkWellLevel + 1}\nUpgrade: {InkWellCost[inkWellLevel]} ink", button)) TryUpgradeInkWell();
+                GUI.enabled = !IsOver && ink >= costs[inkWellLevel];
+                if (GUI.Button(wr, $"[U] Ink Well {inkWellLevel + 1}\nUpgrade: {costs[inkWellLevel]} ink", button)) TryUpgradeInkWell();
                 GUI.enabled = true;
             }
             else GUI.Button(wr, "Ink Well MAX", button);
-            if (GUI.Button(new Rect(W - 170, H - BarHeight + 12, 154, BarHeight - 24), fast ? "Speed 2x" : "Speed 1x", button))
-            {
-                fast = !fast;
-                Time.timeScale = normalSpeed * (fast ? fastMultiplier : 1f);
-            }
+            if (GUI.Button(new Rect(W - 260, H - BarHeight + 12, 120, BarHeight - 24), fast ? "Speed 2x" : "Speed 1x", button)) fast = !fast;
+            if (GUI.Button(new Rect(W - 130, H - BarHeight + 12, 114, BarHeight - 24), ShowDebug ? "[F1]\nDebug ON" : "[F1]\nDebug OFF", button)) ShowDebug = !ShowDebug;
 
             if (IsOver)
             {
@@ -276,6 +276,27 @@ namespace InklineSiege.Battle
                 if (GUI.Button(new Rect(W / 2 - 150, 530, 300, 90), "Play again", button))
                     SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
             }
+        }
+
+        /// Shows each unit's level, HP, XP and damage ledger above its head (F1 to hide).
+        void DrawDebugOverlay(float s)
+        {
+            var cam = Camera.main;
+            if (cam == null) return;
+            foreach (var list in new[] { inkSide, smudgeSide })
+                foreach (var c in list)
+                {
+                    if (!(c is Unit u) || !u.Alive) continue;
+                    var sp = cam.WorldToScreenPoint(u.transform.position + Vector3.up * (u.Def.height * 1.45f + 0.25f));
+                    if (sp.z < 0 || sp.x < 0 || sp.x > Screen.width) continue;
+                    string next = u.NextLevelXp > 0 ? u.NextLevelXp.ToString() : "max";
+                    var text = $"{u.Def.displayName} #{u.Id}  L{u.Level}\nHP {u.hp:0}/{u.maxHp:0}  XP {u.Xp:0.#}/{next}";
+                    foreach (var kv in u.Ledger.Entries.OrderByDescending(k => k.Value).Take(3))
+                        text += $"\n  {(kv.Key != null ? $"{kv.Key.Def.displayName} #{kv.Key.Id}" : "(gone)")}: {kv.Value:0}";
+                    var size = debugStyle.CalcSize(new GUIContent(text));
+                    float x = sp.x / s - size.x / 2f, y = (Screen.height - sp.y) / s - size.y;
+                    GUI.Box(new Rect(x, y, size.x, size.y), text, debugStyle);
+                }
         }
 
         void DrawMinimap(Rect r)

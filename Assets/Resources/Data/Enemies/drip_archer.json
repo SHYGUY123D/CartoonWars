@@ -1,7 +1,0 @@
-{
-  "id": "drip_archer", "family": "smudge", "role": "ranged", "body": "biped", "color": "#13B5C9", "height": 0.95,
-  "forms": [
-    { "form": "t1", "name": "Drip Archer", "hp": 50, "atk": 9, "atkSpeed": 0.8, "range": 280, "move": 50,
-      "armor": 0, "armorClass": "light", "dmgType": "pierce" }
-  ]
-}

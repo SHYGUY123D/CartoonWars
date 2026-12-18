@@ -1,7 +1,0 @@
-{
-  "id": "slinger", "family": "ranged", "role": "ranged", "body": "biped", "color": "#111111", "height": 0.95, "unlockStage": 7,
-  "forms": [
-    { "form": "t1", "name": "Slinger", "hp": 50, "atk": 14, "atkSpeed": 0.7, "range": 260, "move": 50,
-      "armor": 0, "armorClass": "light", "dmgType": "blast", "ink": 60, "cooldown": 3.0, "pop": 1 }
-  ]
-}

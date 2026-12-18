@@ -30,7 +30,9 @@ uses the design doc's own original name, Inkline Siege.
 - `Scripts/<Feature>/` — `Core/` (GameState, SaveSystem, DataLoader), `Battle/` (BattleManager, InkEconomy,
   WaveSpawner, EnemyAI), `Units/` (Unit, UnitStats, AbilityRunner), `Abilities/`, `UI/`.
   Namespaces match: `InklineSiege.Core`, `InklineSiege.Battle`, ...
-- `Resources/Data/` — JSON: `Units/`, `Enemies/`, `Stages/`, `abilities.json`.
+- `GameData/` — **editable ScriptableObject files** (Andrew edits these in the Inspector): `Units/*.asset` (UnitDefinition),
+  `Stages/Stage_01` (StageDefinition), `BattleSettings`, `HitReactions` (HitReactionTable). Guide: `Docs/How to edit units in Unity.md`.
+  (Replaced the old JSON data on 2026-12-18 because Andrew wants to click and edit each thing as an object.)
 - `Prefabs/<Feature>/`, `Art/<Feature>/`, `Audio/`.
 
 ## Progress / next steps (first week from the design doc)
@@ -47,6 +49,14 @@ uses the design doc's own original name, Inkline Siege.
 - [x] Asset Manager connected (2026-12-18): Unity Cloud project "InklineSiege" (org andrewdonahue123d), empty library
 - [ ] Next: hero spells, unit XP/levels, evolution (Tier II), loadout screen, save system
 - [ ] Real art later: draw units in Blender Grease Pencil or LibreSprite -> sprite sheets
+
+## Current design (2026-12-18): `Docs/Stick Lane Spec v2.md`
+- 6 starter units (Club Guy, Rusty Swordsman, Slingshot Kid, Pitchfork Farmer, Door Guy, Stick Runner), both sides use them.
+- XP from kills split by damage share (DamageLedger on the victim, overkill capped, dead attackers' share dropped).
+- Levels 1-4 from XP thresholds, `Unit.LevelUp` event; evolved forms are placeholders (stat multiplier + bigger + stars).
+- Wind-up / strike / recovery attacks; damage on the strike. Reactions from HitReactions: stagger, knockback,
+  wind-up interrupts, hit-stop, screen shake. Door Guy front shield, pebbles are real objects, weapon clash (CLANG).
+- Debug overlay (F1). Shift+1-6 spawns for the enemy.
 
 ## Tools note
 - Asset Manager package (`com.unity.asset-manager-for-unity`) — `uam/` folder is its tracking data: commit it.

@@ -1,7 +1,0 @@
-{
-  "id": "crayon_knight", "family": "smudge", "role": "frontline", "body": "biped", "color": "#F28A1A", "height": 1.15,
-  "forms": [
-    { "form": "t1", "name": "Crayon Knight", "hp": 260, "atk": 16, "atkSpeed": 0.7, "range": 45, "move": 40,
-      "armor": 6, "armorClass": "heavy", "dmgType": "slash" }
-  ]
-}

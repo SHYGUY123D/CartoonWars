@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3e879704932cf4b5bb9eb45845e2b79f, type: 3}
+  m_Name: SlingshotKid
+  m_EditorClassIdentifier: Assembly-CSharp::InklineSiege.Units.UnitDefinition
+  displayName: Slingshot Kid
+  slotOrder: 3
+  notes: Ranged. Flings pebbles from the back. Fragile.
+  inkCost: 25
+  xpValueEqualsInkCost: 1
+  xpValueOverride: 20
+  xpThresholds: 1e00000050000000a0000000i
+  levelStatMultiplier: 1.15
+  hp: 40
+  damage: 7
+  attackInterval: 1.1
+  range: 300
+  moveSpeed: 60
+  spawnCooldown: 2
+  pop: 1
+  hitType: 3
+  force: 0
+  hitsPerAttack: 1
+  frontShield: 0
+  shieldProjectileDamage: 0.25
+  shieldKnockback: 0.2
+  attackStyle: 2
+  windup: 0.4
+  strike: 0.1
+  recovery: 0.3
+  weapon: 2
+  height: 1

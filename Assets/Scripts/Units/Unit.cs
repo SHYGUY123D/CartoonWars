@@ -1,211 +1,309 @@
+using System;
 using System.Collections;
 using InklineSiege.Battle;
 using InklineSiege.Core;
+using InklineSiege.Effects;
 using UnityEngine;
 
 namespace InklineSiege.Units
 {
-    /// One generic unit for every unit and enemy type. It reads its stats from data (UnitDef + FormDef).
-    /// States: Walk -> Attack -> Die. Placeholder art is a stick figure (or a four-legged doodle) made in code.
+    /// One generic unit for every unit type. Its numbers come from a UnitDefinition file.
+    /// State machine: Walk/Idle -> Windup -> Strike (damage lands here) -> Recovery -> Walk.
+    /// Hit reactions (stagger, knockback, interrupts, hit-stop) can cut in at any time; Dead ends it.
     public class Unit : Combatant
     {
         public const float PxToUnits = 0.01f;
+        public enum State { Walk, Idle, Windup, Strike, Recovery, Dead }
 
-        public UnitDef Def { get; private set; }
-        public FormDef Form { get; private set; }
-        public int Pop => Form.pop;
+        /// Fired whenever any unit levels up (unit, new level). Hook for evolutions later.
+        public static event Action<Unit, int> LevelUp;
+        static int nextId = 1;
 
-        enum State { Walk, Attack, Dead }
-        State state = State.Walk;
-        int dir;            // +1 walks right (Ink), -1 walks left (Smudge)
-        float atkTimer, animTime, swing;
-        float height;
-        Color color;
+        public UnitDefinition Def { get; private set; }
+        public int Id { get; private set; }
+        public int Level { get; private set; } = 1;
+        public float Xp { get; private set; }
+        public DamageLedger Ledger { get; } = new DamageLedger();
+        public int Facing { get; private set; }     // +1 faces right, -1 faces left
+        public State Current { get; private set; }
+        public Combatant Target { get; private set; }
 
-        Transform art, legA, legB, legC, legD, arm;
-        SpriteRenderer hpFill;
+        public string Label => $"{Def.displayName} #{Id}";
+        public int NextLevelXp => Level - 1 < Def.xpThresholds.Length ? Def.xpThresholds[Level - 1] : -1;
+        public float Damage => Def.damage * StatMult;
+        float StatMult => Mathf.Pow(Def.levelStatMultiplier, Level - 1);
+        float SizeMult => 1f + (Level - 1) * 0.07f;
+        bool IsRanged => Def.range * PxToUnits > 1.2f;
+        public override Vector3 AimPoint => transform.position + Vector3.up * (Def.height * 0.55f * SizeMult);
 
-        public override Vector3 AimPoint => transform.position + Vector3.up * (height * 0.55f);
-        bool IsRanged => Form.range * PxToUnits > 1f;
+        float stateTime, nextAttackAt, stagger, freeze, kbVel, kbDecel, shieldShudder;
+        int hitsDone;
+        UnitRig rig;
+        Transform hpRoot, hpFill;
 
-        public static Unit Spawn(UnitDef def, string formId, Team team, Vector3 position)
+        public static Unit Spawn(UnitDefinition def, Team team, Vector3 position, Color bodyColor)
         {
-            var go = new GameObject($"{team}_{def.id}");
+            var go = new GameObject($"{team}_{def.displayName}");
             go.transform.position = position;
             var u = go.AddComponent<Unit>();
-            u.Init(def, def.Form(formId), team);
+            u.Init(def, team, bodyColor);
             return u;
         }
 
-        void Init(UnitDef def, FormDef form, Team side)
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() { nextId = 1; LevelUp = null; }
+
+        void Init(UnitDefinition def, Team side, Color bodyColor)
         {
             Def = def;
-            Form = form;
             team = side;
-            dir = side == Team.Ink ? 1 : -1;
-            maxHp = hp = form.hp;
-            armor = form.armor;
-            armorClass = form.ArmorClass;
-            height = def.height;
-            color = def.Color;
-            halfWidth = def.body == "quadruped" ? 0.35f * height : 0.2f * height;
-            atkTimer = 0.2f;
-            BuildArt();
+            Facing = side == Team.Ink ? 1 : -1;
+            Id = nextId++;
+            maxHp = hp = def.hp;
+            halfWidth = 0.2f * def.height;
+            rig = UnitRig.Build(transform, def, bodyColor, Facing);
+
+            hpRoot = new GameObject("HpBar").transform;
+            hpRoot.SetParent(transform, false);
+            Shapes.Add(hpRoot, "Back", Shapes.Square, new Color(0, 0, 0, 0.5f), Vector2.zero, new Vector2(0.5f, 0.07f), 20);
+            hpFill = Shapes.Add(hpRoot, "Fill", Shapes.Square, side == Team.Ink ? new Color(0.2f, 0.75f, 0.3f) : new Color(0.95f, 0.3f, 0.3f),
+                                Vector2.zero, new Vector2(0.48f, 0.045f), 21).transform;
+            Current = State.Walk;
             BattleManager.Instance.Register(this);
         }
 
-        void BuildArt()
-        {
-            art = new GameObject("Art").transform;
-            art.SetParent(transform, false);
-            art.localScale = new Vector3(dir * height, height, 1);
-            float t = 0.07f;   // line thickness
-            if (Def.body == "quadruped")
-            {
-                Shapes.Add(art, "Body", Shapes.Square, color, new Vector2(0, 0.38f), new Vector2(0.6f, t * 1.6f), 10);
-                Shapes.Add(art, "Head", Shapes.Circle, color, new Vector2(0.36f, 0.5f), new Vector2(0.22f, 0.22f), 10);
-                Shapes.Add(art, "Ear", Shapes.Square, color, new Vector2(0.33f, 0.63f), new Vector2(0.05f, 0.12f), 10, 20);
-                Shapes.Add(art, "Tail", Shapes.Square, color, new Vector2(-0.36f, 0.46f), new Vector2(0.05f, 0.18f), 10, 45);
-                legA = Shapes.Limb(art, "LegFrontA", color, new Vector2(0.24f, 0.38f), 0.38f, t, 10);
-                legB = Shapes.Limb(art, "LegFrontB", color, new Vector2(0.20f, 0.38f), 0.38f, t, 9);
-                legC = Shapes.Limb(art, "LegBackA", color, new Vector2(-0.24f, 0.38f), 0.38f, t, 10);
-                legD = Shapes.Limb(art, "LegBackB", color, new Vector2(-0.20f, 0.38f), 0.38f, t, 9);
-                arm = new GameObject("Bite").transform;
-                arm.SetParent(art, false);
-            }
-            else
-            {
-                Shapes.Add(art, "Head", Shapes.Circle, color, new Vector2(0, 0.86f), new Vector2(0.26f, 0.26f), 10);
-                Shapes.Add(art, "Body", Shapes.Square, color, new Vector2(0, 0.55f), new Vector2(t, 0.38f), 10);
-                legA = Shapes.Limb(art, "LegA", color, new Vector2(0, 0.37f), 0.38f, t, 10);
-                legB = Shapes.Limb(art, "LegB", color, new Vector2(0, 0.37f), 0.38f, t, 9);
-                Shapes.Limb(art, "BackArm", color, new Vector2(0, 0.7f), 0.3f, t, 9).localRotation = Quaternion.Euler(0, 0, -25);
-                arm = Shapes.Limb(art, "Arm", color, new Vector2(0, 0.7f), 0.3f, t, 11);
-                AddWeapon(t);
-            }
-
-            Shapes.Add(transform, "HpBack", Shapes.Square, new Color(0, 0, 0, 0.5f), new Vector2(0, height * 1.12f), new Vector2(0.5f, 0.07f), 20);
-            hpFill = Shapes.Add(transform, "HpFill", Shapes.Square, team == Team.Ink ? new Color(0.2f, 0.75f, 0.3f) : new Color(0.95f, 0.3f, 0.3f),
-                                new Vector2(0, height * 1.12f), new Vector2(0.48f, 0.045f), 21);
-        }
-
-        void AddWeapon(float t)
-        {
-            // Weapons hang off the end of the arm (arm bar ends at y = -0.3 in arm space).
-            switch (Def.role)
-            {
-                case "ranged":
-                case "ranged_aa":
-                    Shapes.Add(arm, "Bow", Shapes.Square, color, new Vector2(0.03f, -0.3f), new Vector2(0.04f, 0.42f), 11);
-                    break;
-                case "frontline":
-                    if (Form.DamageType == DamageType.Pierce)
-                        Shapes.Add(arm, "Spear", Shapes.Square, color, new Vector2(0, -0.32f), new Vector2(0.035f, 0.8f), 11, 90);
-                    else
-                    {
-                        Shapes.Add(arm, "Sword", Shapes.Square, color, new Vector2(0.17f, -0.3f), new Vector2(0.34f, 0.04f), 11);
-                        Shapes.Add(art, "Shield", Shapes.Circle, color, new Vector2(0.1f, 0.55f), new Vector2(0.08f, 0.3f), 12);
-                    }
-                    break;
-                default:
-                    Shapes.Add(arm, "Club", Shapes.Square, color, new Vector2(0.12f, -0.3f), new Vector2(0.24f, 0.07f), 11);
-                    break;
-            }
-        }
+        // ---------- Every frame ----------
 
         void Update()
         {
-            if (state == State.Dead) return;
+            if (Current == State.Dead) return;
             var bm = BattleManager.Instance;
-            if (bm == null || bm.IsOver) { Animate(false); return; }
-
+            if (bm == null) return;
             float dt = Time.deltaTime;
-            Combatant target = FindTarget(bm);
-            if (target != null)
-            {
-                state = State.Attack;
-                atkTimer -= dt;
-                if (atkTimer <= 0)
-                {
-                    atkTimer = 1f / Mathf.Max(0.05f, Form.atkSpeed);
-                    Attack(target);
-                }
-            }
-            else
-            {
-                state = State.Walk;
-                atkTimer = Mathf.Min(atkTimer, 0.25f);
-                transform.position += new Vector3(dir * Form.move * PxToUnits * dt, 0, 0);
-            }
-            Animate(state == State.Walk);
+            UpdateHpBar();
+            if (bm.IsOver) { rig.PoseIdle(); return; }
 
+            if (freeze > 0) { freeze -= dt; return; }        // hit-stop
+            if (kbVel != 0)
+            {
+                transform.position += Vector3.right * (kbVel * dt);
+                kbVel = Mathf.MoveTowards(kbVel, 0, kbDecel * dt);
+            }
+            KeepOnLane(bm);
+            if (shieldShudder > 0) shieldShudder -= dt;
+            if (stagger > 0) { stagger -= dt; rig.PoseStagger(Time.time, shieldShudder > 0); return; }
+
+            stateTime += dt;
+            switch (Current)
+            {
+                case State.Walk:
+                case State.Idle:
+                    Target = FindTarget(bm);
+                    if (Target != null)
+                    {
+                        if (Time.time >= nextAttackAt) Enter(State.Windup);
+                        else { Current = State.Idle; rig.PoseIdle(); }
+                    }
+                    else
+                    {
+                        Current = State.Walk;
+                        transform.position += Vector3.right * (Facing * Def.moveSpeed * PxToUnits * dt);
+                        rig.PoseWalk(dt, Def.moveSpeed);
+                    }
+                    break;
+
+                case State.Windup:
+                    rig.PoseAttack(0, stateTime / Def.windup);
+                    if (stateTime >= Def.windup) Enter(State.Strike);
+                    break;
+
+                case State.Strike:
+                    float p = Mathf.Clamp01(stateTime / Def.strike);
+                    rig.PoseAttack(1, p);
+                    // Damage lands on the impact frame(s): evenly through the strike, the last one at its end.
+                    while (Current == State.Strike && hitsDone < Def.hitsPerAttack && p >= (hitsDone + 1f) / Def.hitsPerAttack)
+                    {
+                        hitsDone++;
+                        Impact();
+                    }
+                    if (Current == State.Strike && stateTime >= Def.strike) Enter(State.Recovery);
+                    break;
+
+                case State.Recovery:
+                    rig.PoseAttack(2, stateTime / Def.recovery);
+                    if (stateTime >= Def.recovery) Enter(State.Walk);
+                    break;
+            }
+        }
+
+        void Enter(State s)
+        {
+            Current = s;
+            stateTime = 0;
+            if (s == State.Windup)
+            {
+                nextAttackAt = Time.time + Def.attackInterval;
+                hitsDone = 0;
+            }
+        }
+
+        void KeepOnLane(BattleManager bm)
+        {
+            float min = bm.PlayerCastle.X + Castle.Width / 2f + halfWidth;
+            float max = bm.EnemyCastle.X - Castle.Width / 2f - halfWidth;
+            var pos = transform.position;
+            if (pos.x < min || pos.x > max) transform.position = new Vector3(Mathf.Clamp(pos.x, min, max), pos.y, 0);
+        }
+
+        void UpdateHpBar()
+        {
             float f = Mathf.Clamp01(hp / maxHp);
-            hpFill.transform.localScale = new Vector3(0.48f * f, 0.045f, 1);
-            hpFill.transform.localPosition = new Vector3(-0.24f * (1 - f), height * 1.12f, 0);
+            hpRoot.localPosition = new Vector3(0, Def.height * SizeMult * 1.15f, 0);
+            hpFill.localScale = new Vector3(0.48f * f, 0.045f, 1);
+            hpFill.localPosition = new Vector3(-0.24f * (1 - f), 0, 0);
         }
 
         /// The closest living enemy in front of this unit that is inside attack range (castle included).
         Combatant FindTarget(BattleManager bm)
         {
-            float range = Form.range * PxToUnits;
+            float range = Def.range * PxToUnits;
             Combatant best = null;
             float bestGap = float.MaxValue;
             foreach (var e in bm.Opponents(team))
             {
                 if (e == null || !e.Alive) continue;
-                float ahead = (e.X - X) * dir;
-                if (ahead < -(e.halfWidth + halfWidth)) continue;  // already behind us
+                float ahead = (e.X - X) * Facing;
+                if (ahead < -(e.halfWidth + halfWidth)) continue;   // already behind us
                 float gap = ahead - e.halfWidth - halfWidth;
                 if (gap <= range && gap < bestGap) { best = e; bestGap = gap; }
             }
             return best;
         }
 
-        void Attack(Combatant target)
+        // ---------- Dealing hits ----------
+
+        void Impact()
         {
-            swing = 1f;
+            var t = Target;
+            if (t == null || !t.Alive) return;                                   // target already gone: whiff
+            float gap = Mathf.Abs(t.X - X) - t.halfWidth - halfWidth;
+            if (gap > Def.range * PxToUnits + 0.3f) return;                      // knocked out of reach: whiff
+
+            var hit = new HitInfo { attacker = this, damage = Damage, type = Def.hitType, force = Def.force, direction = Facing };
             if (IsRanged)
-                Projectile.Fire(arm.position, target, Form.atk, Form.DamageType, team, color);
-            else
-                target.TakeHit(Form.atk, Form.DamageType);
-        }
-
-        void Animate(bool walking)
-        {
-            float dt = Time.deltaTime;
-            animTime += walking ? dt * (4f + Form.move * 0.04f) : 0;
-            float legSwing = walking ? Mathf.Sin(animTime) * 30f : 0f;
-            legA.localRotation = Quaternion.Euler(0, 0, legSwing);
-            legB.localRotation = Quaternion.Euler(0, 0, -legSwing);
-            if (legC != null)
             {
-                legC.localRotation = Quaternion.Euler(0, 0, -legSwing);
-                legD.localRotation = Quaternion.Euler(0, 0, legSwing);
+                Pebble.Fire(rig.HandPosition, t, hit, team);
+                return;
             }
-            swing = Mathf.MoveTowards(swing, 0, dt * 5f);
-            float armAngle = IsRanged ? 90f - swing * 15f : 30f + Mathf.Sin(swing * Mathf.PI) * 100f;
-            if (Def.body == "quadruped")
-                art.localRotation = Quaternion.Euler(0, 0, Mathf.Sin(swing * Mathf.PI) * -12f * dir);
-            else
-                arm.localRotation = Quaternion.Euler(0, 0, armAngle);
+            // Weapon clash: both melee strikes land at the same moment -> clang, spark, both recoil, no damage.
+            if (t is Unit u && u.Current == State.Strike && u.Target == this && !u.IsRanged)
+            {
+                Vector3 mid = (AimPoint + u.AimPoint) / 2f;
+                Fx.Spark(mid, new Color(1f, 0.85f, 0.2f), 10, 4f);
+                Fx.Text("CLANG!", mid + Vector3.up * 0.4f, new Color(0.9f, 0.6f, 0.05f), 22);
+                Recoil();
+                u.Recoil();
+                return;
+            }
+            t.ReceiveHit(hit);
+            var at = new Vector3(t.X - Facing * t.halfWidth, AimPoint.y, 0);
+            if (Def.force == HitForce.Heavy) { Fx.Spark(at, new Color(1f, 0.9f, 0.6f), 7, 3.5f); Fx.Dust(new Vector3(at.x, transform.position.y, 0)); }
+            else Fx.Spark(at, new Color(1f, 0.95f, 0.8f), 4, 2.5f);
         }
 
-        protected override void Die()
+        void Recoil()
         {
-            state = State.Dead;
-            BattleManager.Instance.Unregister(this);
-            StartCoroutine(FallOver());
+            Enter(State.Recovery);
+            Push(-Facing, 0.25f);
+            Freeze(0.05f);
         }
 
-        IEnumerator FallOver()
+        /// Slide distance (Unity units) in direction dir over 0.2 s, slowing down.
+        void Push(int dir, float distance)
         {
-            var renderers = GetComponentsInChildren<SpriteRenderer>();
+            const float T = 0.2f;
+            kbVel = dir * 2f * distance / T;
+            kbDecel = Mathf.Abs(kbVel) / T;
+        }
+
+        public void Freeze(float seconds) => freeze = Mathf.Max(freeze, seconds);
+
+        // ---------- Taking hits ----------
+
+        public bool ShieldFaces(int hitDirection) => Def.frontShield && hitDirection == -Facing;
+
+        public override float ReceiveHit(HitInfo hit)
+        {
+            if (!Alive) return 0;
+            var bm = BattleManager.Instance;
+            bool shield = ShieldFaces(hit.direction);
+
+            float dmg = hit.damage;
+            if (shield && hit.type == HitType.Projectile) dmg *= Def.shieldProjectileDamage;
+            dmg = Mathf.Min(dmg, hp);            // no overkill in the XP ledger
+            Ledger.Record(hit.attacker, dmg);
+            hp -= dmg;
+
+            var rule = bm != null && bm.Reactions != null ? bm.Reactions.Find(hit.type, hit.force) : HitReactionTable.Default;
+            float kb = rule.knockback * PxToUnits, st = rule.stagger;
+            if (shield) { kb *= Def.shieldKnockback; st *= 0.3f; shieldShudder = 0.25f; }
+
+            if (Current == State.Windup && rule.interruptsWindup && !shield)
+            {
+                Enter(State.Walk);   // heavy hit cancels the wind-up: start over
+                Fx.Text("interrupted", AimPoint + Vector3.up * 0.5f, new Color(0.4f, 0.4f, 0.4f), 13);
+            }
+            if (Current != State.Strike) stagger = Mathf.Max(stagger, st);   // a swing already in motion still lands
+            if (kb > 0) Push(hit.direction, kb);
+            Freeze(rule.hitStop);
+            if (hit.attacker != null) hit.attacker.Freeze(rule.hitStop);
+            if (rule.screenShake) BattleCamera.Shake(0.06f, 0.12f);
+
+            if (hp <= 0) { hp = 0; Die(hit.direction); }
+            return dmg;
+        }
+
+        // ---------- XP and levels ----------
+
+        public void GainXp(float amount)
+        {
+            if (!Alive || amount <= 0) return;
+            Xp += amount;
+            Fx.Text($"+{amount:0.#} xp", AimPoint + Vector3.up * 0.55f, new Color(0.2f, 0.45f, 0.95f), 13);
+            while (Level - 1 < Def.xpThresholds.Length && Xp >= Def.xpThresholds[Level - 1])
+            {
+                float oldMax = maxHp;
+                Level++;
+                maxHp = Def.hp * StatMult;
+                hp *= maxHp / oldMax;
+                rig.SetLevel(Level, SizeMult);
+                Fx.Spark(AimPoint + Vector3.up * 0.4f, new Color(1f, 0.8f, 0.1f), 12, 3f);
+                Fx.Text($"LEVEL {Level}!", AimPoint + Vector3.up * 0.8f, new Color(0.95f, 0.65f, 0.05f), 22);
+                LevelUp?.Invoke(this, Level);
+            }
+        }
+
+        // ---------- Death ----------
+
+        void Die(int pushDir)
+        {
+            Current = State.Dead;
+            var bm = BattleManager.Instance;
+            bm.Unregister(this);
+            Ledger.PayOut(Def.XpValue);
+            rig.DropWeapon(pushDir, bm.groundY);
+            hpRoot.gameObject.SetActive(false);
+            StartCoroutine(Collapse(pushDir));
+        }
+
+        IEnumerator Collapse(int pushDir)
+        {
             float t = 0;
-            while (t < 0.8f)
+            while (t < 1.2f)
             {
                 t += Time.deltaTime;
-                art.localRotation = Quaternion.Euler(0, 0, Mathf.Lerp(0, -85f * dir, Mathf.Clamp01(t * 3f)));
-                foreach (var r in renderers) { var c = r.color; c.a = Mathf.Clamp01(1.4f - t * 1.75f); r.color = c; }
+                rig.PoseDeath(Mathf.Clamp01(t / 0.45f), pushDir);
+                if (t > 0.6f) rig.SetAlpha(Mathf.Clamp01(1f - (t - 0.6f) / 0.6f));
                 yield return null;
             }
             Destroy(gameObject);

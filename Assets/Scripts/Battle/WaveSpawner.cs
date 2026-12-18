@@ -1,27 +1,28 @@
 using System.Collections.Generic;
-using InklineSiege.Core;
+using InklineSiege.Units;
 using UnityEngine;
 
 namespace InklineSiege.Battle
 {
-    /// Plays a stage's wave script (timed enemy spawns), then keeps sending random enemies from the
-    /// stage's pool, a little faster each time. The adaptive "counter-pick" AI comes later.
+    /// Plays a stage's scripted waves, then keeps sending random enemies from the stage's pool,
+    /// a little faster each time.
     public class WaveSpawner : MonoBehaviour
     {
-        struct Pending { public float time; public string enemy; }
+        struct Pending { public float time; public UnitDefinition unit; }
 
         readonly List<Pending> script = new List<Pending>();
-        StageDef stage;
+        StageDefinition stage;
         float time, nextPool, poolEvery;
         int next;
 
-        public void Init(StageDef s)
+        public void Init(StageDefinition s)
         {
             stage = s;
-            if (s.waves != null)
-                foreach (var w in s.waves)
+            if (s == null) return;
+            foreach (var w in s.waves)
+                if (w.unit != null)
                     for (int i = 0; i < Mathf.Max(1, w.count); i++)
-                        script.Add(new Pending { time = w.time + i * w.spacing, enemy = w.enemy });
+                        script.Add(new Pending { time = w.time + i * w.spacing, unit = w.unit });
             script.Sort((a, b) => a.time.CompareTo(b.time));
             nextPool = s.poolStart;
             poolEvery = s.poolEvery;
@@ -34,11 +35,11 @@ namespace InklineSiege.Battle
             time += Time.deltaTime;
 
             while (next < script.Count && script[next].time <= time)
-                bm.SpawnEnemy(script[next++].enemy);
+                bm.SpawnEnemy(script[next++].unit);
 
-            if (stage.pool != null && stage.pool.Length > 0 && time >= nextPool)
+            if (stage.randomPool.Count > 0 && time >= nextPool)
             {
-                bm.SpawnEnemy(stage.pool[Random.Range(0, stage.pool.Length)]);
+                bm.SpawnEnemy(stage.randomPool[Random.Range(0, stage.randomPool.Count)]);
                 poolEvery = Mathf.Max(stage.poolEveryMin, poolEvery - stage.poolRamp);
                 nextPool = time + poolEvery;
             }

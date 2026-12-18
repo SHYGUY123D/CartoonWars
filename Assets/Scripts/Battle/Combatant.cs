@@ -1,4 +1,5 @@
 using InklineSiege.Core;
+using InklineSiege.Units;
 using UnityEngine;
 
 namespace InklineSiege.Battle
@@ -9,27 +10,13 @@ namespace InklineSiege.Battle
         public Team team;
         public float maxHp = 100;
         public float hp = 100;
-        public float armor;
-        public ArmorClass armorClass = ArmorClass.Light;
         public float halfWidth = 0.2f;   // half its width along the lane, in Unity units
 
         public bool Alive => hp > 0;
         public float X => transform.position.x;
         public virtual Vector3 AimPoint => transform.position + Vector3.up * 0.5f;
 
-        public float TakeHit(float attack, DamageType type)
-        {
-            if (!Alive) return 0;
-            float dmg = DamageModel.Compute(attack, type, armor, armorClass);
-            hp -= dmg;
-            OnDamaged(dmg);
-            if (hp <= 0) { hp = 0; Die(); }
-            return dmg;
-        }
-
-        public void Heal(float amount) { if (Alive) hp = Mathf.Min(maxHp, hp + amount); }
-
-        protected virtual void OnDamaged(float dmg) { }
-        protected abstract void Die();
+        /// Applies a hit and returns the damage actually dealt (never more than the HP left).
+        public abstract float ReceiveHit(HitInfo hit);
     }
 }

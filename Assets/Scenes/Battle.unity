@@ -234,7 +234,7 @@ Camera:
   m_RenderingPath: -1
   m_TargetTexture: {fileID: 0}
   m_TargetDisplay: 0
-  m_TargetEye: 0
+  m_TargetEye: 3
   m_HDR: 1
   m_AllowMSAA: 0
   m_AllowDynamicResolution: 0
@@ -405,22 +405,18 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1e7edfc54421e40f791db2fee3f9d916, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::InklineSiege.Battle.BattleManager
-  stageId: stage_01
+  settings: {fileID: 11400000, guid: c32d62493d906468f86b27c6302d7147, type: 2}
+  stage: {fileID: 11400000, guid: a54dac65d90d54fc3a76227472feaf46, type: 2}
+  reactions: {fileID: 11400000, guid: 9fb4f4541bf49481aa366458cd727862, type: 2}
   loadout:
-  - scribbler
-  - pencil_archer
-  - doodle_hound
-  - spearling
-  - slinger
-  laneLength: 46
-  groundY: -3.2
+  - {fileID: 11400000, guid: b4c817c113481428999aa8d18c02c41b, type: 2}
+  - {fileID: 11400000, guid: 1576722876eee417298c5e1643cc91b4, type: 2}
+  - {fileID: 11400000, guid: ae0ecb8c0e48c49548f76ad7bbeb02e3, type: 2}
+  - {fileID: 11400000, guid: bdafcfed1d41c47e58c036e937c98ee4, type: 2}
+  - {fileID: 11400000, guid: b5e048e10096b42778329cab7fd37dd3, type: 2}
+  - {fileID: 11400000, guid: 1ecb8470c20f94fa792544853e08884e, type: 2}
   ink: 100
-  inkRate: 10
-  inkCap: 300
   inkWellLevel: 0
-  normalSpeed: 1.75
-  fastMultiplier: 2
-  popCap: 40
   population: 0
 --- !u!4 &1225891955
 Transform:

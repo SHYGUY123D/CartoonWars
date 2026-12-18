@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using InklineSiege.Core;
+using InklineSiege.Units;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -16,15 +17,13 @@ namespace InklineSiege.Battle
     public class QuillLauncher : MonoBehaviour
     {
         public Castle castle;
-        public float fireInterval = 0.5f;   // seconds between shots (was 1.5)
-        public float damage = 40f;
-        public float splashRadius = 0.8f;
         public float power = 2.2f;          // launch speed per Unity unit dragged
         public float maxSpeed = 17f;
-        public int maxAmmo = 60;
-        public float rechargeSeconds = 0.5f; // seconds (while OFF) to regain 1 shot: empty -> full in 30 s
-        [Range(0f, 1f)] public float maxRangeFraction = 0.75f;
         public const float Gravity = -9.8f;
+
+        // Numbers come from the Battle Settings file, read live so edits in play mode work right away.
+        static BattleSettings S => BattleManager.Instance.Settings;
+        public int MaxAmmo => S.towerMaxAmmo;
 
         public bool IsOn { get; private set; } = true;
         public float Ammo { get; private set; }
@@ -48,13 +47,13 @@ namespace InklineSiege.Battle
                 dots.Add(d);
             }
             transform.position = castle.LauncherPoint;
-            Ammo = maxAmmo;
+            Ammo = MaxAmmo;
             Shapes.Add(transform, "Barrel", Shapes.Circle, new Color(0.15f, 0.15f, 0.15f), Vector2.zero, new Vector2(0.45f, 0.45f), 3);
             Shapes.Add(transform, "AmmoBack", Shapes.Square, new Color(0, 0, 0, 0.5f), new Vector2(0, -0.45f), new Vector2(BarWidth + 0.06f, 0.14f), 4);
             ammoFill = Shapes.Add(transform, "AmmoFill", Shapes.Square, new Color(0.2f, 0.45f, 0.95f), new Vector2(0, -0.45f), new Vector2(BarWidth, 0.09f), 5);
 
             var bm = BattleManager.Instance;
-            MaxX = castle.X + maxRangeFraction * (bm.EnemyCastle.X - castle.X);
+            MaxX = castle.X + S.towerMaxRange * (bm.EnemyCastle.X - castle.X);
             // Dashed marker on the ground showing the tower's farthest reach.
             for (int i = 0; i < 6; i++)
                 Shapes.Add(bm.transform, "TowerRangeMark", Shapes.Square, new Color(0.2f, 0.45f, 0.95f, 0.45f),
@@ -75,15 +74,15 @@ namespace InklineSiege.Battle
             HandleAimInput(cam);
 
             // Recharge only while OFF.
-            if (!IsOn && Ammo < maxAmmo) Ammo = Mathf.Min(maxAmmo, Ammo + Time.deltaTime / rechargeSeconds);
-            if (Recharging && Ammo >= maxAmmo) Recharging = false;
+            if (!IsOn && Ammo < MaxAmmo) Ammo = Mathf.Min(MaxAmmo, Ammo + Time.deltaTime / S.towerRechargeSeconds);
+            if (Recharging && Ammo >= MaxAmmo) Recharging = false;
 
             bool canFire = IsOn && Ammo >= 1f;
             if (canFire && Time.time >= nextShot)
             {
-                nextShot = Time.time + fireInterval;
+                nextShot = Time.time + S.towerFireInterval;
                 Ammo -= 1f;
-                LauncherShell.Fire(transform.position, aim, damage, splashRadius, MaxX);
+                LauncherShell.Fire(transform.position, aim, S.towerDamage, S.towerSplashRadius, MaxX);
                 if (Ammo < 1f) { IsOn = false; Recharging = true; }   // empty: switch off and start recharging
             }
             ShowArc(aim, canFire);
@@ -153,7 +152,7 @@ namespace InklineSiege.Battle
 
         void UpdateAmmoBar()
         {
-            float f = Mathf.Clamp01(Ammo / maxAmmo);
+            float f = Mathf.Clamp01(Ammo / MaxAmmo);
             ammoFill.transform.localScale = new Vector3(BarWidth * f, 0.09f, 1);
             ammoFill.transform.localPosition = new Vector3(-BarWidth * (1 - f) / 2f, -0.45f, 0);
             ammoFill.color = IsOn ? new Color(0.2f, 0.45f, 0.95f) : new Color(0.95f, 0.55f, 0.15f);   // blue = firing, orange = charging
@@ -201,7 +200,7 @@ namespace InklineSiege.Battle
                 if (e == null || !e.Alive) continue;
                 float gap = Mathf.Abs(e.X - transform.position.x) - e.halfWidth;
                 if (gap <= radius && transform.position.y < e.AimPoint.y + 1.5f)
-                    e.TakeHit(damage, DamageType.Blast);
+                    e.ReceiveHit(new HitInfo { attacker = null, damage = damage, type = HitType.Blunt, force = HitForce.Heavy, direction = 1 });
             }
             Splat.At(new Vector3(transform.position.x, Mathf.Max(transform.position.y, bm.groundY + 0.1f), 0), radius);
             Destroy(gameObject);

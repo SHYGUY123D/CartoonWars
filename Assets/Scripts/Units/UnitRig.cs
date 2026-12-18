@@ -1,0 +1,205 @@
+using InklineSiege.Core;
+using UnityEngine;
+
+namespace InklineSiege.Units
+{
+    /// The stick figure "skeleton": legs, torso (with head and both arms on it) and a weapon in the hand.
+    /// Animations are done in code by posing these bones. Later tiers can reuse the same rig.
+    /// Angles: an arm/leg at 0 hangs straight down, +90 points forward, 180 points up.
+    public class UnitRig
+    {
+        struct Pose
+        {
+            public float lean, front, back, legA, legB, bob, reach;
+            public static Pose Lerp(Pose a, Pose b, float t) => new Pose
+            {
+                lean = Mathf.Lerp(a.lean, b.lean, t), front = Mathf.Lerp(a.front, b.front, t), back = Mathf.Lerp(a.back, b.back, t),
+                legA = Mathf.Lerp(a.legA, b.legA, t), legB = Mathf.Lerp(a.legB, b.legB, t),
+                bob = Mathf.Lerp(a.bob, b.bob, t), reach = Mathf.Lerp(a.reach, b.reach, t),
+            };
+        }
+
+        const float Line = 0.06f;
+        public Transform Art { get; private set; }
+        Transform torso, armFront, armBack, legA, legB, hand, weapon, badge;
+        float height, walkPhase;
+        int facing;
+        bool doorWeapon;
+        AttackStyle style;
+
+        public Vector3 HandPosition => hand.position;
+
+        public static UnitRig Build(Transform root, UnitDefinition def, Color body, int facing)
+        {
+            var r = new UnitRig { facing = facing, height = def.height, style = def.attackStyle, doorWeapon = def.weapon == WeaponKind.Door };
+            r.Art = new GameObject("Art").transform;
+            r.Art.SetParent(root, false);
+            r.Art.localScale = new Vector3(facing * def.height, def.height, 1);
+
+            r.legA = Shapes.Limb(r.Art, "LegA", body, new Vector2(0, 0.37f), 0.38f, Line, 10);
+            r.legB = Shapes.Limb(r.Art, "LegB", body, new Vector2(0, 0.37f), 0.38f, Line, 9);
+            r.torso = new GameObject("Torso").transform;
+            r.torso.SetParent(r.Art, false);
+            r.torso.localPosition = new Vector3(0, 0.37f, 0);
+            Shapes.Add(r.torso, "Body", Shapes.Square, body, new Vector2(0, 0.175f), new Vector2(Line, 0.35f), 10);
+            Shapes.Add(r.torso, "Head", Shapes.Circle, body, new Vector2(0, 0.49f), new Vector2(0.26f, 0.26f), 10);
+            r.armBack = Shapes.Limb(r.torso, "ArmBack", body, new Vector2(0, 0.33f), 0.3f, Line, 9);
+            r.armFront = Shapes.Limb(r.torso, "ArmFront", body, new Vector2(0, 0.33f), 0.3f, Line, 11);
+            r.hand = new GameObject("Hand").transform;
+            r.hand.SetParent(r.armFront, false);
+            r.hand.localPosition = new Vector3(0, -0.3f, 0);
+            r.weapon = WeaponArt.Build(r.doorWeapon ? r.torso : r.hand, def.weapon);
+
+            r.badge = new GameObject("LevelBadge").transform;
+            r.badge.SetParent(root, false);
+            r.PoseIdle();
+            return r;
+        }
+
+        // ---------- Poses ----------
+
+        Pose Idle()
+        {
+            switch (style)
+            {
+                case AttackStyle.SlingshotPull: return new Pose { front = 90, back = 60, legA = 8, legB = -8 };
+                case AttackStyle.Thrust: return new Pose { front = 80, back = 70, legA = 10, legB = -10 };
+                case AttackStyle.DoorShove: return new Pose { lean = 12, front = 70, back = 60, legA = 30, legB = -20, bob = -0.04f };
+                case AttackStyle.DoubleJab: return new Pose { front = 55, back = 35, legA = 10, legB = -10 };
+                default: return new Pose { front = 25, back = -15, legA = 8, legB = -8 };
+            }
+        }
+
+        // Wind-up end pose and strike end pose for each attack style.
+        void Keys(out Pose wind, out Pose hit)
+        {
+            Pose i = Idle();
+            wind = i; hit = i;
+            wind.legA = hit.legA = 18; wind.legB = hit.legB = -18;
+            switch (style)
+            {
+                case AttackStyle.OverheadSwing:   // Club Guy: big overhead swing, heavy thud
+                    wind.front = 205; wind.lean = -10;
+                    hit.front = 75; hit.lean = 15;
+                    break;
+                case AttackStyle.HorizontalSlash: // Swordsman: quick horizontal slash
+                    wind.front = -55; wind.lean = -6;
+                    hit.front = 115; hit.lean = 8;
+                    break;
+                case AttackStyle.SlingshotPull:   // pull the band back, release
+                    wind.back = -75; wind.lean = -4;
+                    hit.back = 60; hit.lean = 3;
+                    break;
+                case AttackStyle.Thrust:          // Pitchfork: thrust forward and pull back
+                    wind.reach = -0.12f; wind.lean = -6;
+                    hit.reach = 0.2f; hit.lean = 10;
+                    break;
+                case AttackStyle.DoorShove:       // Door Guy: shove forward with the door
+                    wind.reach = -0.08f; wind.lean = 2;
+                    hit.reach = 0.16f; hit.lean = 24;
+                    break;
+                case AttackStyle.DoubleJab:       // Runner: quick double jab
+                    wind.front = 35; wind.lean = -3;
+                    hit.front = 105; hit.lean = 6;
+                    break;
+            }
+        }
+
+        public void PoseIdle() => Apply(Idle());
+
+        public void PoseWalk(float dt, float moveSpeed)
+        {
+            walkPhase += dt * (4f + moveSpeed * 0.05f);
+            var p = Idle();
+            float s = Mathf.Sin(walkPhase);
+            p.legA = s * 30f; p.legB = -s * 30f;
+            if (style != AttackStyle.SlingshotPull && style != AttackStyle.Thrust && style != AttackStyle.DoorShove)
+            { p.front += s * 15f; p.back -= s * 15f; }
+            p.bob += Mathf.Abs(Mathf.Cos(walkPhase)) * (moveSpeed > 100f ? 0.06f : 0.025f);
+            if (moveSpeed > 100f) p.lean += 10f;
+            Apply(p);
+        }
+
+        /// phase 0 = wind-up, 1 = strike, 2 = recovery. p goes 0 -> 1 through the phase.
+        public void PoseAttack(int phase, float p)
+        {
+            p = Mathf.Clamp01(p);
+            Keys(out var wind, out var hit);
+            Pose idle = Idle();
+            if (phase == 0) Apply(Pose.Lerp(idle, wind, 1f - (1f - p) * (1f - p)));       // ease out
+            else if (phase == 1)
+            {
+                if (style == AttackStyle.DoubleJab)
+                {
+                    float sub = (p * 2f) % 1f;                                            // two jabs
+                    Apply(Pose.Lerp(wind, hit, Mathf.Sin(sub * Mathf.PI)));
+                }
+                else Apply(Pose.Lerp(wind, hit, p * p));                                   // speeds up into the hit
+            }
+            else Apply(Pose.Lerp(hit, idle, Mathf.Clamp01((p - 0.4f) / 0.6f)));         // hold, then return
+        }
+
+        public void PoseStagger(float time, bool shieldHit)
+        {
+            var p = Idle();
+            if (shieldHit)
+            {
+                p.reach = Mathf.Sin(time * 70f) * 0.02f;   // the door shudders, he barely moves
+            }
+            else
+            {
+                p.lean -= 18; p.front = 125; p.back = 110; p.legA = 20; p.legB = -25;
+            }
+            Apply(p);
+        }
+
+        /// k goes 0 -> 1: collapses toward pushDir (+1 right, -1 left).
+        public void PoseDeath(float k, int pushDir)
+        {
+            var p = Idle();
+            p.front = Mathf.Lerp(p.front, 160, k); p.back = Mathf.Lerp(p.back, 140, k);
+            p.legA = Mathf.Lerp(0, 25, k); p.legB = Mathf.Lerp(0, -10, k);
+            p.lean = Mathf.Lerp(0, -20, k);
+            Apply(p);
+            Art.localRotation = Quaternion.Euler(0, 0, -pushDir * 85f * k);
+        }
+
+        void Apply(Pose p)
+        {
+            torso.localRotation = Quaternion.Euler(0, 0, -p.lean);
+            armFront.localRotation = Quaternion.Euler(0, 0, p.front);
+            armFront.localPosition = new Vector3(p.reach, 0.33f, 0);
+            armBack.localRotation = Quaternion.Euler(0, 0, p.back);
+            armBack.localPosition = new Vector3(p.reach * 0.6f, 0.33f, 0);
+            legA.localRotation = Quaternion.Euler(0, 0, p.legA);
+            legB.localRotation = Quaternion.Euler(0, 0, p.legB);
+            Art.localPosition = new Vector3(0, p.bob, 0);
+            if (doorWeapon && weapon != null && weapon.parent == torso)
+                weapon.localPosition = new Vector3(0.24f + p.reach, 0.01f, 0);
+        }
+
+        // ---------- Level-up look and death ----------
+
+        public void SetLevel(int level, float sizeMult)
+        {
+            Art.localScale = new Vector3(facing * height * sizeMult, height * sizeMult, 1);
+            for (int i = badge.childCount - 1; i >= 0; i--) Object.Destroy(badge.GetChild(i).gameObject);
+            badge.localPosition = new Vector3(0, height * sizeMult * 1.32f, 0);
+            for (int i = 0; i < level - 1; i++)
+                Shapes.Add(badge, "Star", Shapes.Circle, new Color(1f, 0.8f, 0.1f), new Vector2((i - (level - 2) / 2f) * 0.12f, 0), Vector2.one * 0.1f, 22);
+        }
+
+        public void DropWeapon(int pushDir, float groundY)
+        {
+            if (weapon == null) return;
+            WeaponDrop.Drop(weapon, pushDir, groundY);
+            weapon = null;
+        }
+
+        public void SetAlpha(float a)
+        {
+            foreach (var r in Art.GetComponentsInChildren<SpriteRenderer>()) { var c = r.color; c.a = a; r.color = c; }
+            foreach (var r in badge.GetComponentsInChildren<SpriteRenderer>()) { var c = r.color; c.a = a; r.color = c; }
+        }
+    }
+}

@@ -1,7 +1,0 @@
-{
-  "id": "pencil_archer", "family": "ranged", "role": "ranged_aa", "body": "biped", "color": "#111111", "height": 1.0, "unlockStage": 1,
-  "forms": [
-    { "form": "t1", "name": "Pencil Archer", "hp": 60, "atk": 10, "atkSpeed": 0.9, "range": 300, "move": 55,
-      "armor": 0, "armorClass": "light", "dmgType": "pierce", "ink": 75, "cooldown": 3.0, "pop": 1 }
-  ]
-}

@@ -1,7 +1,0 @@
-{
-  "id": "blot_grunt", "family": "smudge", "role": "frontline", "body": "biped", "color": "#E0359A", "height": 0.95,
-  "forms": [
-    { "form": "t1", "name": "Blot Grunt", "hp": 90, "atk": 9, "atkSpeed": 1.0, "range": 40, "move": 55,
-      "armor": 1, "armorClass": "light", "dmgType": "slash" }
-  ]
-}

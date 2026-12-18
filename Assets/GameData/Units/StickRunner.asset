@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3e879704932cf4b5bb9eb45845e2b79f, type: 3}
+  m_Name: StickRunner
+  m_EditorClassIdentifier: Assembly-CSharp::InklineSiege.Units.UnitDefinition
+  displayName: Stick Runner
+  slotOrder: 6
+  notes: Fast skirmisher. Just a guy running with a stick. Great at sneaking last hits.
+  inkCost: 8
+  xpValueEqualsInkCost: 1
+  xpValueOverride: 20
+  xpThresholds: 1e00000050000000a0000000i
+  levelStatMultiplier: 1.15
+  hp: 30
+  damage: 5
+  attackInterval: 0.7
+  range: 35
+  moveSpeed: 130
+  spawnCooldown: 0.8
+  pop: 1
+  hitType: 0
+  force: 0
+  hitsPerAttack: 2
+  frontShield: 0
+  shieldProjectileDamage: 0.25
+  shieldKnockback: 0.2
+  attackStyle: 5
+  windup: 0.15
+  strike: 0.18
+  recovery: 0.15
+  weapon: 5
+  height: 1
