@@ -61,6 +61,10 @@ uses the design doc's own original name, Inkline Siege.
   made by `Inkline Siege > Characters > Make Character Files` (CharacterTools.cs) in the rest pose. UnitRig finds bones
   by name (LegA, LegB, Torso, ArmBack, ArmFront, Hand, Weapon) and animates on top of their rest rotation/position.
   TeamTint marks parts that take the team color. Shape sprites are in `Art/Shapes`. Empty look = drawn in code.
+- **Hitboxes (2026-12-18):** Combatant.Hurtbox (body box; castle = whole wall). Melee damage lands only when the
+  weapon's renderer bounds (UnitRig.WeaponBox) overlap an enemy hurtbox during Strike (one hit per jab segment).
+  Unit.Reach is measured from the drawing + strike poses; melee units stop at min(Range, Reach - halfWidth).
+  CLANG = both striking and the weapon boxes overlap (never for Shove). Tested: every melee unit lands about 1 hit per attack.
 - **CharacterViewer scene:** all units in a row, with Idle/Walk/Attack/Hit/Death, speed, team, facing and level buttons.
   It redraws when a prefab is saved in Prefab Mode (PrefabStage.prefabSaved), so Andrew edits while it plays.
 

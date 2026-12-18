@@ -29,6 +29,35 @@ namespace InklineSiege.Units
 
         public Vector3 HandPosition => hand.position;
 
+        /// Box around the weapon right now (world units). False if the weapon is gone.
+        public bool WeaponBox(out Rect box)
+        {
+            box = default;
+            if (weapon == null) return false;
+            bool any = false;
+            Bounds b = default;
+            foreach (var r in weapon.GetComponentsInChildren<SpriteRenderer>())
+            {
+                if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+            }
+            if (any) box = new Rect(b.min.x, b.min.y, b.size.x, b.size.y);
+            return any;
+        }
+
+        /// How far in front of the unit's center the weapon gets during the strike (world units).
+        /// Measured by playing the strike pose by pose, so it follows the drawing and the animation.
+        public float MeasureReach()
+        {
+            float x0 = Art.parent.position.x, best = 0f;
+            for (int i = 0; i <= 20; i++)
+            {
+                PoseAttack(1, i / 20f);
+                if (WeaponBox(out var b)) best = Mathf.Max(best, facing > 0 ? b.xMax - x0 : x0 - b.xMin);
+            }
+            PoseIdle();
+            return best;
+        }
+
         // Rest pose of each bone, so animation adds to whatever Andrew set in the character file.
         Vector3 armFrontPos, armBackPos, artPos, weaponPos;
         Quaternion torsoRot, armFrontRot, armBackRot, legARot, legBRot;

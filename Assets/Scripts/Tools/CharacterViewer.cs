@@ -21,14 +21,14 @@ namespace InklineSiege.Tools
         [Tooltip("Space between characters.")]
         public float spacing = 1.4f;
 
-        class Entry { public UnitDefinition def; public Transform root; public UnitRig rig; public string sig; }
+        class Entry { public UnitDefinition def; public Transform root; public UnitRig rig; public string sig; public bool striking; public float reach; }
         readonly List<Entry> entries = new List<Entry>();
         Anim anim = Anim.Attack;
         float speed = 1f, clock;
         bool enemyColors;
         int facing = 1, level = 1, focus = -1;   // focus -1 = show everyone
         Transform ground;
-        bool dirty;
+        bool dirty, showBoxes = true;
 
         void OnEnable()
         {
@@ -78,6 +78,7 @@ namespace InklineSiege.Tools
             e.root.localPosition = new Vector3((index - (entries.Count - 1) / 2f) * spacing, 0, 0);
             e.rig = UnitRig.Build(e.root, e.def, BodyColor, facing);
             if (level > 1) e.rig.SetLevel(level, 1f + (level - 1) * 0.07f);
+            e.reach = e.rig.MeasureReach();
             e.sig = Signature(e.def);
         }
 
@@ -106,6 +107,7 @@ namespace InklineSiege.Tools
             var d = e.def;
             var rig = e.rig;
             rig.Art.localRotation = Quaternion.identity;
+            e.striking = false;
             switch (anim)
             {
                 case Anim.Idle: rig.PoseIdle(); break;
@@ -114,7 +116,7 @@ namespace InklineSiege.Tools
                 {
                     float t = clock % (d.windup + d.strike + d.recovery + 0.5f);
                     if (t < d.windup) rig.PoseAttack(0, t / d.windup);
-                    else if ((t -= d.windup) < d.strike) rig.PoseAttack(1, t / d.strike);
+                    else if ((t -= d.windup) < d.strike) { rig.PoseAttack(1, t / d.strike); e.striking = true; }
                     else if ((t -= d.strike) < d.recovery) rig.PoseAttack(2, t / d.recovery);
                     else rig.PoseIdle();
                     break;
@@ -184,10 +186,13 @@ namespace InklineSiege.Tools
             x += 104;
             if (GUI.Button(new Rect(x, y, 120, 32), "Redraw (R)", big)) dirty = true;
             x += 124;
+            if (Toggle(new Rect(x, y, 120, 32), showBoxes, "Hitboxes", big)) showBoxes = !showBoxes;
+            x += 124;
             if (focus >= 0 && GUI.Button(new Rect(x, y, 120, 32), "Show all", big)) focus = -1;
 
             GUI.Label(new Rect(10, 86, w - 20, 24),
-                      focus < 0 ? "Click a name to zoom in on that character." : "Zoomed in. Click \"Show all\" to go back.", label);
+                      (focus < 0 ? "Click a name to zoom in on that character." : "Zoomed in. Click \"Show all\" to go back.")
+                      + (showBoxes ? "   Hitboxes: green = body, blue = weapon, red = weapon can hurt (strike)" : ""), label);
 
             var cam = Camera.main;
             if (cam == null) return;
@@ -197,6 +202,16 @@ namespace InklineSiege.Tools
                 var p = cam.WorldToScreenPoint(entries[i].root.position + Vector3.down * 0.12f);
                 var r = new Rect(p.x / s - 80, (Screen.height - p.y) / s, 160, 28);
                 if (GUI.Button(r, entries[i].def.displayName, big)) focus = i;
+                if (!showBoxes) continue;
+                var e = entries[i];
+                float size = 1f + (level - 1) * 0.07f, hw = 0.2f * e.def.height;
+                var pos = e.root.position;
+                BoxDraw.World(cam, new Rect(pos.x - hw, pos.y, hw * 2f, e.def.height * size), BoxDraw.Body, s);
+                bool ranged = e.def.range > 120f;
+                if (!ranged && e.rig.WeaponBox(out var wb)) BoxDraw.World(cam, wb, e.striking ? BoxDraw.WeaponLive : BoxDraw.Weapon, s);
+                string info = ranged ? $"Range {e.def.range:0} (shoots)"
+                                     : $"Weapon reach {(e.reach - hw) * 100f:0} · Range {e.def.range:0}" + ((e.reach - hw) * 100f < e.def.range ? "  (walks closer)" : "");
+                GUI.Label(new Rect(r.x - 60, r.yMax + 2, 280, 22), info, new GUIStyle(label) { fontSize = 12 });
             }
         }
 

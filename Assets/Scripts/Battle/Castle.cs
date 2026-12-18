@@ -10,6 +10,7 @@ namespace InklineSiege.Battle
         public const float Width = 2.4f, Height = 3.2f;
         public Vector3 LauncherPoint => transform.position + new Vector3(team == Team.Ink ? 0.6f : -0.6f, Height + 0.4f, 0);
         public override Vector3 AimPoint => transform.position + Vector3.up * (Height * 0.5f);
+        public override Rect Hurtbox => new Rect(X - Width / 2f, transform.position.y, Width, Height);
 
         SpriteRenderer hpFill;
         float shake, baseX;

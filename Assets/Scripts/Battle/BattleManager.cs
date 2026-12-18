@@ -283,6 +283,15 @@ namespace InklineSiege.Battle
         {
             var cam = Camera.main;
             if (cam == null) return;
+            // Hitboxes: green = body, blue = weapon, red = weapon during the strike (when it can deal damage).
+            foreach (var list in new[] { inkSide, smudgeSide })
+                foreach (var c in list)
+                {
+                    if (c == null || !c.Alive) continue;
+                    BoxDraw.World(cam, c.Hurtbox, BoxDraw.Body, s);
+                    if (c is Unit wu && !wu.IsRanged && wu.WeaponBox(out var wb))
+                        BoxDraw.World(cam, wb, wu.Current == Unit.State.Strike ? BoxDraw.WeaponLive : BoxDraw.Weapon, s);
+                }
             foreach (var list in new[] { inkSide, smudgeSide })
                 foreach (var c in list)
                 {

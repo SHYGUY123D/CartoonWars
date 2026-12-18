@@ -15,6 +15,8 @@ namespace InklineSiege.Battle
         public bool Alive => hp > 0;
         public float X => transform.position.x;
         public virtual Vector3 AimPoint => transform.position + Vector3.up * 0.5f;
+        /// The body box weapons have to touch to deal damage (world units, bottom-left corner + size).
+        public virtual Rect Hurtbox => new Rect(X - halfWidth, transform.position.y, halfWidth * 2f, 1f);
 
         /// Applies a hit and returns the damage actually dealt (never more than the HP left).
         public abstract float ReceiveHit(HitInfo hit);

@@ -109,3 +109,14 @@ Game tab next to the Scene tab so you see both at once. Edits made this way are 
   Remove it from a part to keep your own color. Add it (Add Component → Team Tint) to make a part team-colored.
 - Make a character bigger or smaller with **Height** on the unit file (GameData/Units), not by stretching the whole drawing.
 - Broke something? **Cmd+Z** undoes. Or tell Claude and I can reset that character.
+
+## Hitboxes (when does a hit count?)
+- Every body has a **green box**, and every melee weapon has a **blue box** that follows the animation.
+  It turns **red** during the strike, the moment it can hurt.
+- Damage only happens when the **weapon box touches an enemy's body box**. If the swing doesn't reach, it misses.
+- See them in battle with **F1**, or in the Character Viewer with the **Hitboxes** button.
+  Under each character the viewer shows **Weapon reach** next to **Range**.
+- **Range** = how close a unit walks before it starts swinging. If you set Range longer than the weapon
+  can reach, the unit walks closer anyway, so it never swings at air. A longer weapon drawing = more reach.
+- Slingshot Kid's pebble is a real flying object: it hits whatever body it touches.
+- **CLANG** happens when two swinging weapons touch at the same moment. Door shoves never clang.

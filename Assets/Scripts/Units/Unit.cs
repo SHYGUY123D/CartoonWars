@@ -33,8 +33,14 @@ namespace InklineSiege.Units
         public float Damage => Def.damage * StatMult;
         float StatMult => Mathf.Pow(Def.levelStatMultiplier, Level - 1);
         float SizeMult => 1f + (Level - 1) * 0.07f;
-        bool IsRanged => Def.range * PxToUnits > 1.2f;
+        public bool IsRanged => Def.range * PxToUnits > 1.2f;
         public override Vector3 AimPoint => transform.position + Vector3.up * (Def.height * 0.55f * SizeMult);
+        public override Rect Hurtbox => new Rect(X - halfWidth, transform.position.y, halfWidth * 2f, Def.height * SizeMult);
+        /// How far the weapon really gets in front of this unit (measured from the drawing + strike animation).
+        public float Reach { get; private set; }
+        /// Melee units stop where their weapon can actually touch the enemy, even if Range is set longer.
+        float StopGap => IsRanged ? Def.range * PxToUnits : Mathf.Max(0f, Mathf.Min(Def.range * PxToUnits, Reach - halfWidth - 0.04f));
+        public bool WeaponBox(out Rect box) => rig.WeaponBox(out box);
 
         float stateTime, nextAttackAt, stagger, freeze, kbVel, kbDecel, shieldShudder;
         int hitsDone;
@@ -62,6 +68,7 @@ namespace InklineSiege.Units
             maxHp = hp = def.hp;
             halfWidth = 0.2f * def.height;
             rig = UnitRig.Build(transform, def, bodyColor, Facing);
+            Reach = rig.MeasureReach();
 
             hpRoot = new GameObject("HpBar").transform;
             hpRoot.SetParent(transform, false);
@@ -120,11 +127,20 @@ namespace InklineSiege.Units
                 case State.Strike:
                     float p = Mathf.Clamp01(stateTime / Def.strike);
                     rig.PoseAttack(1, p);
-                    // Damage lands on the impact frame(s): evenly through the strike, the last one at its end.
-                    while (Current == State.Strike && hitsDone < Def.hitsPerAttack && p >= (hitsDone + 1f) / Def.hitsPerAttack)
+                    if (IsRanged)
                     {
-                        hitsDone++;
-                        Impact();
+                        // Ranged: the pebble is let go at the end of the pull; it flies and hits for real.
+                        while (Current == State.Strike && hitsDone < Def.hitsPerAttack && p >= (hitsDone + 1f) / Def.hitsPerAttack)
+                        {
+                            hitsDone++;
+                            Release();
+                        }
+                    }
+                    else if (hitsDone < Def.hitsPerAttack && p >= (float)hitsDone / Def.hitsPerAttack)
+                    {
+                        // Melee: damage lands the moment the weapon box touches an enemy body (one hit per jab).
+                        var victim = WeaponContact(bm);
+                        if (victim != null) { hitsDone++; Impact(victim); }
                     }
                     if (Current == State.Strike && stateTime >= Def.strike) Enter(State.Recovery);
                     break;
@@ -166,7 +182,7 @@ namespace InklineSiege.Units
         /// The closest living enemy in front of this unit that is inside attack range (castle included).
         Combatant FindTarget(BattleManager bm)
         {
-            float range = Def.range * PxToUnits;
+            float range = StopGap;
             Combatant best = null;
             float bestGap = float.MaxValue;
             foreach (var e in bm.Opponents(team))
@@ -182,21 +198,39 @@ namespace InklineSiege.Units
 
         // ---------- Dealing hits ----------
 
-        void Impact()
+        void Release()
         {
             var t = Target;
-            if (t == null || !t.Alive) return;                                   // target already gone: whiff
+            if (t == null || !t.Alive) return;                                   // target already gone
             float gap = Mathf.Abs(t.X - X) - t.halfWidth - halfWidth;
-            if (gap > Def.range * PxToUnits + 0.3f) return;                      // knocked out of reach: whiff
+            if (gap > Def.range * PxToUnits + 0.3f) return;                      // out of range now
+            Pebble.Fire(rig.HandPosition, t, new HitInfo { attacker = this, damage = Damage, type = Def.hitType, force = Def.force, direction = Facing }, team);
+        }
 
-            var hit = new HitInfo { attacker = this, damage = Damage, type = Def.hitType, force = Def.force, direction = Facing };
-            if (IsRanged)
+        /// The enemy whose body the weapon is touching right now (the target first), or null.
+        Combatant WeaponContact(BattleManager bm)
+        {
+            if (!rig.WeaponBox(out var wb)) return null;
+            if (Target != null && Target.Alive && wb.Overlaps(Target.Hurtbox)) return Target;
+            Combatant best = null;
+            float bestDist = float.MaxValue;
+            foreach (var e in bm.Opponents(team))
             {
-                Pebble.Fire(rig.HandPosition, t, hit, team);
-                return;
+                if (e == null || !e.Alive || !wb.Overlaps(e.Hurtbox)) continue;
+                float d = Mathf.Abs(e.X - X);
+                if (d < bestDist) { best = e; bestDist = d; }
             }
-            // Weapon clash: both melee strikes land at the same moment -> clang, spark, both recoil, no damage.
-            if (t is Unit u && u.Current == State.Strike && u.Target == this && !u.IsRanged)
+            return best;
+        }
+
+        void Impact(Combatant t)
+        {
+            var hit = new HitInfo { attacker = this, damage = Damage, type = Def.hitType, force = Def.force, direction = Facing };
+            // Weapon clash: the other unit is mid-swing at us and the two weapons are touching -> clang, both recoil, no damage.
+            // (Door shoves never clang: a door is pushed, not swung.)
+            if (t is Unit u && u.Current == State.Strike && u.Target == this && !u.IsRanged
+                && Def.hitType != HitType.Shove && u.Def.hitType != HitType.Shove
+                && rig.WeaponBox(out var mine) && u.WeaponBox(out var theirs) && mine.Overlaps(theirs))
             {
                 Vector3 mid = (AimPoint + u.AimPoint) / 2f;
                 Fx.Spark(mid, new Color(1f, 0.85f, 0.2f), 10, 4f);
@@ -206,7 +240,11 @@ namespace InklineSiege.Units
                 return;
             }
             t.ReceiveHit(hit);
-            var at = new Vector3(t.X - Facing * t.halfWidth, AimPoint.y, 0);
+            // Spark where the weapon touched the body.
+            var hb = t.Hurtbox;
+            Vector3 at = rig.WeaponBox(out var wb2)
+                ? new Vector3(Mathf.Clamp(wb2.center.x, hb.xMin, hb.xMax), Mathf.Clamp(wb2.center.y, hb.yMin, hb.yMax), 0)
+                : new Vector3(t.X - Facing * t.halfWidth, AimPoint.y, 0);
             if (Def.force == HitForce.Heavy) { Fx.Spark(at, new Color(1f, 0.9f, 0.6f), 7, 3.5f); Fx.Dust(new Vector3(at.x, transform.position.y, 0)); }
             else Fx.Spark(at, new Color(1f, 0.95f, 0.8f), 4, 2.5f);
         }
@@ -277,6 +315,7 @@ namespace InklineSiege.Units
                 maxHp = Def.hp * StatMult;
                 hp *= maxHp / oldMax;
                 rig.SetLevel(Level, SizeMult);
+                Reach = rig.MeasureReach();   // bigger body, longer reach
                 Fx.Spark(AimPoint + Vector3.up * 0.4f, new Color(1f, 0.8f, 0.1f), 12, 3f);
                 Fx.Text($"LEVEL {Level}!", AimPoint + Vector3.up * 0.8f, new Color(0.95f, 0.65f, 0.05f), 22);
                 LevelUp?.Invoke(this, Level);
