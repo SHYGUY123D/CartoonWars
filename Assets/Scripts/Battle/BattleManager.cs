@@ -20,7 +20,7 @@ namespace InklineSiege.Battle
         public string[] loadout = { "scribbler", "pencil_archer", "doodle_hound", "spearling", "slinger" };
 
         [Header("Lane")]
-        public float laneLength = 57.6f;   // 3 screens of 1920 px
+        public float laneLength = 46f;     // about 2.4 screens of 1920 px (was 3; Andrew wanted the castles closer)
         public float groundY = -3.2f;
 
         [Header("Ink")]
@@ -31,12 +31,19 @@ namespace InklineSiege.Battle
         public static readonly int[] InkWellCost = { 100, 150, 200, 250, 300, 350 };
         public const float InkWellRateBonus = 3f, InkWellCapBonus = 100f;   // per level (tuning guess)
 
+        [Header("Game speed")]
+        [Tooltip("Normal play speed (1 = real time). Andrew asked for 1.75.")]
+        public float normalSpeed = 1.75f;
+        [Tooltip("The speed button multiplies normal speed by this.")]
+        public float fastMultiplier = 2f;
+
         [Header("Population")]
         public int popCap = 40;
         public int population;
 
         public Castle PlayerCastle { get; private set; }
         public Castle EnemyCastle { get; private set; }
+        public QuillLauncher Launcher { get; private set; }
         public bool IsOver => result != Result.None;
         public float BattleTime { get; private set; }
 
@@ -56,7 +63,7 @@ namespace InklineSiege.Battle
         void Awake()
         {
             Instance = this;
-            Time.timeScale = 1f;
+            Time.timeScale = normalSpeed;
             Data.Load(true);
             stage = Data.Stages.TryGetValue(stageId, out var s) ? s : new StageDef { id = stageId, name = "Test" };
             slots = loadout.Where(id => Data.Units.ContainsKey(id)).Select(id => Data.Units[id]).Take(8).ToList();
@@ -80,8 +87,8 @@ namespace InklineSiege.Battle
             PlayerCastle = MakeCastle("PlayerCastle", Team.Ink, 1.5f, stage.playerCastleHp);
             EnemyCastle = MakeCastle("EnemyCastle", Team.Smudge, laneLength - 1.5f, stage.enemyCastleHp);
 
-            var launcher = new GameObject("QuillLauncher").AddComponent<QuillLauncher>();
-            launcher.castle = PlayerCastle;
+            Launcher = new GameObject("QuillLauncher").AddComponent<QuillLauncher>();
+            Launcher.castle = PlayerCastle;
             gameObject.AddComponent<WaveSpawner>().Init(stage);
         }
 
@@ -163,7 +170,8 @@ namespace InklineSiege.Battle
         {
             if (IsOver) return;
             result = c.team == Team.Smudge ? Result.Won : Result.Lost;
-            Time.timeScale = 1f;
+            fast = false;
+            Time.timeScale = normalSpeed;
         }
 
         // ---------- UI (simple placeholder, drawn with IMGUI) ----------
@@ -194,7 +202,7 @@ namespace InklineSiege.Battle
             var rt = new Rect(W - 620, 12, 600, 36);
             GUI.Label(rt, $"Enemy castle  {Mathf.CeilToInt(EnemyCastle.hp)} / {EnemyCastle.maxHp}", new GUIStyle(label) { alignment = TextAnchor.UpperRight });
             GUI.Label(new Rect(20, 50, 700, 36), $"Ink  {Mathf.FloorToInt(ink)} / {inkCap}   (+{inkRate}/s)      Army  {population} / {popCap}", label);
-            GUI.Label(new Rect(20, 86, 900, 30), $"{stage.name}   ·   {Mathf.FloorToInt(BattleTime / 60)}:{Mathf.FloorToInt(BattleTime % 60):00}   ·   drag the mouse to fire the Quill Launcher   ·   arrows / A-D / right-drag to look", small);
+            GUI.Label(new Rect(20, 86, 900, 30), $"{stage.name}   ·   {Mathf.FloorToInt(BattleTime / 60)}:{Mathf.FloorToInt(BattleTime % 60):00}   ·   drag the mouse to aim the tower, T = tower on/off   ·   arrows / A-D / right-drag to look", small);
             DrawMinimap(new Rect(W / 2 - 300, 16, 600, 26));
 
             // Bottom: spawn buttons.
@@ -215,7 +223,18 @@ namespace InklineSiege.Battle
                 }
             }
 
-            // Bottom right: Ink Well upgrade and speed toggle.
+            // Bottom right: tower toggle + ammo, Ink Well upgrade and speed toggle.
+            if (Launcher != null)
+            {
+                var tr = new Rect(W - 640, H - BarHeight + 12, 230, BarHeight - 24);
+                string state = Launcher.Recharging ? "RECHARGING" : Launcher.IsOn ? "ON" : "OFF";
+                if (GUI.Button(tr, $"[T] Tower: {state}\nAmmo {Mathf.FloorToInt(Launcher.Ammo)} / {Launcher.maxAmmo}", button)) Launcher.Toggle();
+                float af = Mathf.Clamp01(Launcher.Ammo / Launcher.maxAmmo);
+                var old = GUI.color;
+                GUI.color = Launcher.Recharging ? new Color(0.95f, 0.55f, 0.15f) : new Color(0.2f, 0.45f, 0.95f);
+                GUI.DrawTexture(new Rect(tr.x + 10, tr.yMax - 16, (tr.width - 20) * af, 8), Texture2D.whiteTexture);
+                GUI.color = old;
+            }
             var wr = new Rect(W - 400, H - BarHeight + 12, 220, BarHeight - 24);
             if (inkWellLevel < InkWellCost.Length)
             {
@@ -227,7 +246,7 @@ namespace InklineSiege.Battle
             if (GUI.Button(new Rect(W - 170, H - BarHeight + 12, 154, BarHeight - 24), fast ? "Speed 2x" : "Speed 1x", button))
             {
                 fast = !fast;
-                Time.timeScale = fast ? 2f : 1f;
+                Time.timeScale = normalSpeed * (fast ? fastMultiplier : 1f);
             }
 
             if (IsOver)

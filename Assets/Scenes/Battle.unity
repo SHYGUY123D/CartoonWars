@@ -412,12 +412,14 @@ MonoBehaviour:
   - doodle_hound
   - spearling
   - slinger
-  laneLength: 57.6
+  laneLength: 46
   groundY: -3.2
   ink: 100
   inkRate: 10
   inkCap: 300
   inkWellLevel: 0
+  normalSpeed: 1.75
+  fastMultiplier: 2
   popCap: 40
   population: 0
 --- !u!4 &1225891955

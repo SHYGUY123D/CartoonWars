@@ -6,84 +6,157 @@ using UnityEngine.InputSystem;
 
 namespace InklineSiege.Battle
 {
-    /// The castle's manual cannon. Press and drag the left mouse button (pull back like a slingshot),
-    /// see the arc, release to fire. Reloads every 1.5 s. Hits ground and air.
+    /// The castle's tower cannon (Quill Launcher).
+    /// - The aim line is always shown. Press and drag the left mouse (pull back like a slingshot) to change the aim;
+    ///   the aim stays where you leave it.
+    /// - Turn the tower ON/OFF with T or the button. While ON it fires by itself along the aim line, using ammo.
+    /// - When the ammo runs out it stops and slowly recharges; it starts firing again once it is full.
+    ///   It also recharges while OFF.
+    /// - Shots can never land farther than maxRangeFraction (75%) of the way from your castle to the enemy castle.
     public class QuillLauncher : MonoBehaviour
     {
         public Castle castle;
-        public float reload = 1.5f;
+        public float fireInterval = 1.5f;
         public float damage = 40f;
         public float splashRadius = 0.8f;
-        public float power = 2.2f;      // world units/sec of launch speed per world unit dragged
+        public float power = 2.2f;          // launch speed per Unity unit dragged
         public float maxSpeed = 17f;
+        public int maxAmmo = 12;
+        public float rechargeSeconds = 2.5f; // seconds to regain 1 shot
+        [Range(0f, 1f)] public float maxRangeFraction = 0.75f;
         public const float Gravity = -9.8f;
 
-        float readyAt;
+        public bool IsOn { get; private set; } = true;
+        public float Ammo { get; private set; }
+        public bool Recharging { get; private set; }
+        public float MaxX { get; private set; }
+
+        Vector2 aim = new Vector2(8f, 6f);   // launch velocity
+        float nextShot;
         bool aiming;
-        Vector2 pressScreen;
+        Vector2 pressScreen, aimAtPress;
         readonly List<SpriteRenderer> dots = new List<SpriteRenderer>();
-        SpriteRenderer reloadBar;
+        SpriteRenderer ammoFill;
+        const float BarWidth = 0.8f;
 
         void Start()
         {
-            for (int i = 0; i < 16; i++)
+            for (int i = 0; i < 60; i++)
             {
-                var d = Shapes.Add(transform, "AimDot", Shapes.Circle, new Color(0.1f, 0.1f, 0.1f, 0.7f), Vector2.zero, Vector2.one * 0.1f, 40);
+                var d = Shapes.Add(transform, "AimDot", Shapes.Circle, Color.black, Vector2.zero, Vector2.one * 0.09f, 40);
                 d.enabled = false;
                 dots.Add(d);
             }
             transform.position = castle.LauncherPoint;
+            Ammo = maxAmmo;
             Shapes.Add(transform, "Barrel", Shapes.Circle, new Color(0.15f, 0.15f, 0.15f), Vector2.zero, new Vector2(0.45f, 0.45f), 3);
-            reloadBar = Shapes.Add(transform, "Reload", Shapes.Square, new Color(0.2f, 0.4f, 0.9f), new Vector2(0, -0.4f), new Vector2(0.6f, 0.06f), 4);
+            Shapes.Add(transform, "AmmoBack", Shapes.Square, new Color(0, 0, 0, 0.5f), new Vector2(0, -0.45f), new Vector2(BarWidth + 0.06f, 0.14f), 4);
+            ammoFill = Shapes.Add(transform, "AmmoFill", Shapes.Square, new Color(0.2f, 0.45f, 0.95f), new Vector2(0, -0.45f), new Vector2(BarWidth, 0.09f), 5);
+
+            var bm = BattleManager.Instance;
+            MaxX = castle.X + maxRangeFraction * (bm.EnemyCastle.X - castle.X);
+            // Dashed marker on the ground showing the tower's farthest reach.
+            for (int i = 0; i < 6; i++)
+                Shapes.Add(bm.transform, "TowerRangeMark", Shapes.Square, new Color(0.2f, 0.45f, 0.95f, 0.45f),
+                           new Vector2(MaxX, bm.groundY + 0.15f + i * 0.3f), new Vector2(0.05f, 0.16f), -4);
         }
+
+        public void Toggle() => IsOn = !IsOn;
 
         void Update()
         {
             var bm = BattleManager.Instance;
-            var mouse = Mouse.current;
             var cam = Camera.main;
-            float left = Mathf.Clamp01((readyAt - Time.time) / reload);
-            reloadBar.transform.localScale = new Vector3(0.6f * (1 - left), 0.06f, 1);
-            if (bm == null || bm.IsOver || mouse == null || cam == null) { ShowDots(false); aiming = false; return; }
+            UpdateAmmoBar();
+            if (bm == null || bm.IsOver || cam == null) { ShowDots(false); aiming = false; return; }
 
+            var kb = Keyboard.current;
+            if (kb != null && kb.tKey.wasPressedThisFrame) Toggle();
+            HandleAimInput(cam);
+
+            // Recharge: always, a little at a time. Empty = locked until full again.
+            if (Ammo < maxAmmo) Ammo = Mathf.Min(maxAmmo, Ammo + Time.deltaTime / rechargeSeconds);
+            if (Recharging && Ammo >= maxAmmo) Recharging = false;
+
+            bool canFire = IsOn && !Recharging && Ammo >= 1f;
+            if (canFire && Time.time >= nextShot)
+            {
+                nextShot = Time.time + fireInterval;
+                Ammo -= 1f;
+                if (Ammo < 1f) Recharging = true;
+                LauncherShell.Fire(transform.position, aim, damage, splashRadius, MaxX);
+            }
+            ShowArc(aim, canFire);
+        }
+
+        void HandleAimInput(Camera cam)
+        {
+            var mouse = Mouse.current;
+            if (mouse == null) return;
             Vector2 pos = mouse.position.ReadValue();
             if (mouse.leftButton.wasPressedThisFrame && !BattleManager.PointerOverBar(pos))
             {
                 aiming = true;
                 pressScreen = pos;
+                aimAtPress = aim;
             }
             if (!aiming) return;
+            if (!mouse.leftButton.isPressed) { aiming = false; return; }
 
             float unitsPerPixel = 2f * cam.orthographicSize / Screen.height;
-            Vector2 v = (pressScreen - pos) * unitsPerPixel * power;
+            Vector2 drag = (pressScreen - pos) * unitsPerPixel * power;
+            // Small drags nudge the current aim; a long drag sets a brand new aim.
+            Vector2 v = drag.magnitude > 1.5f ? drag : aimAtPress;
             if (v.magnitude > maxSpeed) v = v.normalized * maxSpeed;
+            aim = ClampToRange(v);
+        }
 
-            if (mouse.leftButton.isPressed)
+        /// Where a shot fired with velocity v would hit the ground.
+        float LandingX(Vector2 v)
+        {
+            var bm = BattleManager.Instance;
+            Vector2 p = transform.position;
+            float h = p.y - bm.groundY;
+            float t = (v.y + Mathf.Sqrt(v.y * v.y + 2f * -Gravity * h)) / -Gravity;
+            return p.x + v.x * t;
+        }
+
+        /// Shrinks the launch speed (same angle) until the shot lands inside the tower's range.
+        Vector2 ClampToRange(Vector2 v)
+        {
+            if (LandingX(v) <= MaxX) return v;
+            float lo = 0f, hi = 1f;
+            for (int i = 0; i < 20; i++)
             {
-                ShowArc(v, Time.time >= readyAt);
+                float mid = (lo + hi) / 2f;
+                if (LandingX(v * mid) <= MaxX) lo = mid; else hi = mid;
             }
-            else
+            return v * lo;
+        }
+
+        void ShowArc(Vector2 v, bool live)
+        {
+            var bm = BattleManager.Instance;
+            Vector2 p = transform.position;
+            Color c = live ? new Color(0.1f, 0.1f, 0.1f, 0.75f) : new Color(0.45f, 0.45f, 0.45f, 0.35f);
+            bool done = false;
+            for (int i = 0; i < dots.Count; i++)
             {
-                aiming = false;
-                ShowDots(false);
-                if (Time.time >= readyAt && v.magnitude > 1.5f)
-                {
-                    readyAt = Time.time + reload;
-                    LauncherShell.Fire(transform.position, v, damage, splashRadius);
-                }
+                float t = (i + 1) * 0.07f;
+                Vector2 q = p + v * t + 0.5f * Gravity * t * t * Vector2.up;
+                if (done || q.y < bm.groundY) { done = true; dots[i].enabled = false; continue; }
+                dots[i].transform.position = q;
+                dots[i].color = c;
+                dots[i].enabled = true;
             }
         }
 
-        void ShowArc(Vector2 v, bool ready)
+        void UpdateAmmoBar()
         {
-            Vector2 p = transform.position;
-            for (int i = 0; i < dots.Count; i++)
-            {
-                float t = (i + 1) * 0.09f;
-                dots[i].transform.position = p + v * t + 0.5f * Gravity * t * t * Vector2.up;
-                dots[i].color = ready ? new Color(0.1f, 0.1f, 0.1f, 0.7f) : new Color(0.5f, 0.5f, 0.5f, 0.4f);
-                dots[i].enabled = true;
-            }
+            float f = Mathf.Clamp01(Ammo / maxAmmo);
+            ammoFill.transform.localScale = new Vector3(BarWidth * f, 0.09f, 1);
+            ammoFill.transform.localPosition = new Vector3(-BarWidth * (1 - f) / 2f, -0.45f, 0);
+            ammoFill.color = Recharging ? new Color(0.95f, 0.55f, 0.15f) : IsOn ? new Color(0.2f, 0.45f, 0.95f) : new Color(0.5f, 0.5f, 0.5f);
         }
 
         void ShowDots(bool on) { foreach (var d in dots) d.enabled = on; }
@@ -93,9 +166,9 @@ namespace InklineSiege.Battle
     public class LauncherShell : MonoBehaviour
     {
         Vector2 velocity;
-        float damage, radius;
+        float damage, radius, maxX;
 
-        public static void Fire(Vector3 from, Vector2 velocity, float damage, float radius)
+        public static void Fire(Vector3 from, Vector2 velocity, float damage, float radius, float maxX)
         {
             var go = new GameObject("LauncherShell");
             go.transform.position = from;
@@ -103,6 +176,7 @@ namespace InklineSiege.Battle
             s.velocity = velocity;
             s.damage = damage;
             s.radius = radius;
+            s.maxX = maxX;
             Shapes.Add(go.transform, "Ink", Shapes.Circle, new Color(0.05f, 0.05f, 0.05f), Vector2.zero, new Vector2(0.26f, 0.26f), 35);
         }
 
@@ -116,7 +190,7 @@ namespace InklineSiege.Battle
             bool hitEnemy = bm.Opponents(Team.Ink).Any(e => e != null && e.Alive &&
                             Mathf.Abs(e.X - transform.position.x) < e.halfWidth + 0.1f &&
                             transform.position.y < e.AimPoint.y + 0.6f && transform.position.y > bm.groundY);
-            if (hitEnemy || transform.position.y <= bm.groundY || transform.position.x > bm.laneLength + 15f)
+            if (hitEnemy || transform.position.y <= bm.groundY || transform.position.x > maxX)
                 Explode(bm);
         }
 
