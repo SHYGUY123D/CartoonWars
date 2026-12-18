@@ -61,3 +61,17 @@ uses the design doc's own original name, Inkline Siege.
 ## Tools note
 - Asset Manager package (`com.unity.asset-manager-for-unity`) — `uam/` folder is its tracking data: commit it.
 - If the "MCP for Unity" setup window pops up: close it with the X. Never click Configure.
+
+## Multiplayer plan (decided 2026-12-18, not built yet)
+Andrew + his friend (on Windows) want private 1v1 online play. Never going public.
+- **Platform:** a WebGL build in the browser, so one link works on Mac and Windows. Host it on a password-protected,
+  unlisted itch.io page (Andrew makes the account). No downloads; a reload picks up updates.
+- **Networking:** Netcode for GameObjects plus Unity Relay (Multiplayer Services package), using join codes.
+  Use Relay over **WebSockets (wss)**, which WebGL needs. Uses the already-linked Unity Cloud project (07f5fb9f-...).
+  Relay may need enabling in the cloud.unity.com dashboard.
+- **Design:** the host is authoritative and runs the whole battle. The client (player 2 = Smudge side) sends commands only:
+  spawn unit, tower on/off plus aim, Ink Well. Sync unit state compactly (custom snapshots, not one NetworkObject per unit).
+  The client's camera starts on the right. WaveSpawner is off in versus mode. Keep the vs-computer mode.
+- **Menu:** Play vs Computer / Host (shows the code) / Join (enter the code).
+- **Testing on this 8 GB Mac:** the editor plus one WebGL or Mac build side by side, or Multiplayer Play Mode (RAM-heavy).
+- **Status:** WebGL build support is already installed. Package install was started 2026-12-18.
