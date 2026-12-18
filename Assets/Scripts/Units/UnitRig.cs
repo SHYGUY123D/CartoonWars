@@ -29,31 +29,87 @@ namespace InklineSiege.Units
 
         public Vector3 HandPosition => hand.position;
 
+        // Rest pose of each bone, so animation adds to whatever Andrew set in the character file.
+        Vector3 armFrontPos, armBackPos, artPos, weaponPos;
+        Quaternion torsoRot, armFrontRot, armBackRot, legARot, legBRot;
+
         public static UnitRig Build(Transform root, UnitDefinition def, Color body, int facing)
         {
             var r = new UnitRig { facing = facing, height = def.height, style = def.attackStyle, doorWeapon = def.weapon == WeaponKind.Door };
-            r.Art = new GameObject("Art").transform;
-            r.Art.SetParent(root, false);
+            if (def.look != null) r.BuildFromLook(root, def.look, body);
+            else r.BuildInCode(root, def, body);
             r.Art.localScale = new Vector3(facing * def.height, def.height, 1);
-
-            r.legA = Shapes.Limb(r.Art, "LegA", body, new Vector2(0, 0.37f), 0.38f, Line, 10);
-            r.legB = Shapes.Limb(r.Art, "LegB", body, new Vector2(0, 0.37f), 0.38f, Line, 9);
-            r.torso = new GameObject("Torso").transform;
-            r.torso.SetParent(r.Art, false);
-            r.torso.localPosition = new Vector3(0, 0.37f, 0);
-            Shapes.Add(r.torso, "Body", Shapes.Square, body, new Vector2(0, 0.175f), new Vector2(Line, 0.35f), 10);
-            Shapes.Add(r.torso, "Head", Shapes.Circle, body, new Vector2(0, 0.49f), new Vector2(0.26f, 0.26f), 10);
-            r.armBack = Shapes.Limb(r.torso, "ArmBack", body, new Vector2(0, 0.33f), 0.3f, Line, 9);
-            r.armFront = Shapes.Limb(r.torso, "ArmFront", body, new Vector2(0, 0.33f), 0.3f, Line, 11);
-            r.hand = new GameObject("Hand").transform;
-            r.hand.SetParent(r.armFront, false);
-            r.hand.localPosition = new Vector3(0, -0.3f, 0);
-            r.weapon = WeaponArt.Build(r.doorWeapon ? r.torso : r.hand, def.weapon);
+            r.Remember();
 
             r.badge = new GameObject("LevelBadge").transform;
             r.badge.SetParent(root, false);
             r.PoseIdle();
             return r;
+        }
+
+        void BuildInCode(Transform root, UnitDefinition def, Color body)
+        {
+            Art = new GameObject("Art").transform;
+            Art.SetParent(root, false);
+            legA = Shapes.Limb(Art, "LegA", body, new Vector2(0, 0.37f), 0.38f, Line, 10);
+            legB = Shapes.Limb(Art, "LegB", body, new Vector2(0, 0.37f), 0.38f, Line, 9);
+            torso = new GameObject("Torso").transform;
+            torso.SetParent(Art, false);
+            torso.localPosition = new Vector3(0, 0.37f, 0);
+            Shapes.Add(torso, "Body", Shapes.Square, body, new Vector2(0, 0.175f), new Vector2(Line, 0.35f), 10);
+            Shapes.Add(torso, "Head", Shapes.Circle, body, new Vector2(0, 0.49f), new Vector2(0.26f, 0.26f), 10);
+            armBack = Shapes.Limb(torso, "ArmBack", body, new Vector2(0, 0.33f), 0.3f, Line, 9);
+            armFront = Shapes.Limb(torso, "ArmFront", body, new Vector2(0, 0.33f), 0.3f, Line, 11);
+            hand = new GameObject("Hand").transform;
+            hand.SetParent(armFront, false);
+            hand.localPosition = new Vector3(0, -0.3f, 0);
+            weapon = WeaponArt.Build(doorWeapon ? torso : hand, def.weapon);
+        }
+
+        /// Uses the character file (prefab). Bones are found by name, so keep those names when editing.
+        void BuildFromLook(Transform root, GameObject look, Color body)
+        {
+            var go = Object.Instantiate(look, root, false);
+            go.name = "Art";
+            Art = go.transform;
+            Art.localPosition = Vector3.zero;
+            Art.localRotation = Quaternion.identity;
+            foreach (var t in go.GetComponentsInChildren<TeamTint>(true))
+            {
+                var sr = t.GetComponent<SpriteRenderer>();
+                var c = body; c.a = sr.color.a; sr.color = c;
+            }
+            legA = Bone("LegA"); legB = Bone("LegB"); torso = Bone("Torso");
+            armBack = Bone("ArmBack"); armFront = Bone("ArmFront"); hand = Bone("Hand");
+            weapon = Find(Art, "Weapon");
+        }
+
+        Transform Bone(string name)
+        {
+            var t = Find(Art, name);
+            if (t != null) return t;
+            Debug.LogWarning($"Character file '{Art.name}' has no part named '{name}' - its animation part is skipped.");
+            t = new GameObject(name + " (missing)").transform;
+            t.SetParent(Art, false);
+            return t;
+        }
+
+        static Transform Find(Transform parent, string name)
+        {
+            foreach (var t in parent.GetComponentsInChildren<Transform>(true))
+                if (t.name == name) return t;
+            return null;
+        }
+
+        void Remember()
+        {
+            artPos = Art.localPosition;
+            torsoRot = torso.localRotation;
+            armFrontPos = armFront.localPosition; armFrontRot = armFront.localRotation;
+            armBackPos = armBack.localPosition; armBackRot = armBack.localRotation;
+            legARot = legA.localRotation;
+            legBRot = legB.localRotation;
+            if (weapon != null) weaponPos = weapon.localPosition;
         }
 
         // ---------- Poses ----------
@@ -164,18 +220,21 @@ namespace InklineSiege.Units
             Art.localRotation = Quaternion.Euler(0, 0, -pushDir * 85f * k);
         }
 
+        /// Straight-down "rest" pose, used when saving a character file.
+        public void PoseRest() => Apply(new Pose());
+
         void Apply(Pose p)
         {
-            torso.localRotation = Quaternion.Euler(0, 0, -p.lean);
-            armFront.localRotation = Quaternion.Euler(0, 0, p.front);
-            armFront.localPosition = new Vector3(p.reach, 0.33f, 0);
-            armBack.localRotation = Quaternion.Euler(0, 0, p.back);
-            armBack.localPosition = new Vector3(p.reach * 0.6f, 0.33f, 0);
-            legA.localRotation = Quaternion.Euler(0, 0, p.legA);
-            legB.localRotation = Quaternion.Euler(0, 0, p.legB);
-            Art.localPosition = new Vector3(0, p.bob, 0);
+            torso.localRotation = torsoRot * Quaternion.Euler(0, 0, -p.lean);
+            armFront.localRotation = armFrontRot * Quaternion.Euler(0, 0, p.front);
+            armFront.localPosition = armFrontPos + new Vector3(p.reach, 0, 0);
+            armBack.localRotation = armBackRot * Quaternion.Euler(0, 0, p.back);
+            armBack.localPosition = armBackPos + new Vector3(p.reach * 0.6f, 0, 0);
+            legA.localRotation = legARot * Quaternion.Euler(0, 0, p.legA);
+            legB.localRotation = legBRot * Quaternion.Euler(0, 0, p.legB);
+            Art.localPosition = artPos + new Vector3(0, p.bob, 0);
             if (doorWeapon && weapon != null && weapon.parent == torso)
-                weapon.localPosition = new Vector3(0.24f + p.reach, 0.01f, 0);
+                weapon.localPosition = weaponPos + new Vector3(p.reach, 0, 0);
         }
 
         // ---------- Level-up look and death ----------

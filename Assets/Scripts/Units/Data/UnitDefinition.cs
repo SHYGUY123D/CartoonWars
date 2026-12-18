@@ -68,6 +68,9 @@ namespace InklineSiege.Units
         public WeaponKind weapon = WeaponKind.RustySword;
         [Tooltip("Size of the stick figure. 1 = normal.")]
         [Range(0.6f, 2f)] public float height = 1f;
+        [Tooltip("The character drawing (a prefab in GameData/Characters). Double-click it to move, resize or recolor its lines. " +
+                 "Empty = drawn by code from the Weapon choice above.")]
+        public GameObject look;
 
         public int XpValue => xpValueEqualsInkCost ? inkCost : xpValueOverride;
 

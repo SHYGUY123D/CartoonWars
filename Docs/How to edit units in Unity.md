@@ -65,3 +65,47 @@ a **Count** and **Spacing**. **Random Pool** is the list of enemies sent after t
 ## If something looks broken
 - Make sure the **⏸ Pause** button (next to ▶) is NOT pressed.
 - Undo a change with **Cmd+Z**, or tell Claude what you changed.
+
+---
+
+# Seeing and redrawing the characters
+
+## Watch every character animate
+1. In the **Project** tab open **Assets → Scenes** and double-click **CharacterViewer**.
+   (Or use the top menu: **Inkline Siege → Characters → Open Character Viewer**.)
+2. Press **▶ Play**. All 6 characters stand in a row.
+3. Buttons at the top:
+   - **Idle / Walk / Attack / Hit / Death**: which animation plays.
+   - **1x / 0.5x / 0.25x**: slow motion.
+   - **Team**: black (yours) or pink (enemy).
+   - **Facing**: flip left or right.
+   - **Level**: shows the level stars and size.
+4. Click a character's **name** to zoom in on them. Click **Show all** to go back.
+
+## Edit a character's drawing (move lines, resize, recolor)
+Each character is a file in **Assets → GameData → Characters** (ClubGuy, DoorGuy, ...).
+1. **Double-click ClubGuy** in the Project tab. He opens by himself in the **Scene** tab
+   (this is called *Prefab Mode*).
+2. In the **Hierarchy** (top left) you see his parts:
+   `LegA, LegB, Torso → Body, Head, ArmBack, ArmFront → Hand → Weapon → Part 1, Part 2 ...`
+3. Click a part, then use the tools at the top-left of the Scene tab:
+   - **W** = move it
+   - **E** = turn it
+   - **R** = stretch it (make a line longer, the head bigger)
+   - In the **Inspector**, **Color** changes its color.
+4. Changes save by themselves (**Auto Save** is ticked at the top of the Scene tab).
+5. Click the **<** arrow at the top of the Hierarchy to leave and go back to the scene.
+
+**See it animate while you edit:** press ▶ Play in the CharacterViewer first, then double-click the character.
+Every time you change something, the viewer redraws him. Click the **Game** tab to watch, or drag the
+Game tab next to the Scene tab so you see both at once. Edits made this way are kept after you stop.
+
+**Rules so the animation keeps working:**
+- Don't rename **LegA, LegB, Torso, ArmBack, ArmFront, Hand, Weapon**. The animation finds them by name.
+  Everything else (Bar, Head, Part 1...) you can rename, delete or copy (Cmd+D) freely.
+- Each character is drawn standing straight with arms down. The animation swings the arms and legs.
+  If you turn a whole arm, that tilt gets added to every move.
+- Lines with a **Team Tint** component get the team color (black or pink) in battle.
+  Remove it from a part to keep your own color. Add it (Add Component → Team Tint) to make a part team-colored.
+- Make a character bigger or smaller with **Height** on the unit file (GameData/Units), not by stretching the whole drawing.
+- Broke something? **Cmd+Z** undoes. Or tell Claude and I can reset that character.

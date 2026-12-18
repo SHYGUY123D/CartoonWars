@@ -39,3 +39,4 @@ MonoBehaviour:
   recovery: 0.4
   weapon: 4
   height: 1.05
+  look: {fileID: 793757838028310301, guid: 880a5d321307641c8aca7b904ca7fbe2, type: 3}

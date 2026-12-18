@@ -1,0 +1,212 @@
+using System.Collections.Generic;
+using InklineSiege.Battle;
+using InklineSiege.Core;
+using InklineSiege.Units;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+namespace InklineSiege.Tools
+{
+    /// Shows every character side by side and plays their animations on a loop.
+    /// Press Play in the CharacterViewer scene. Edit a character file (GameData/Characters) at the same
+    /// time and the viewer redraws it as soon as the change is saved.
+    public class CharacterViewer : MonoBehaviour
+    {
+        enum Anim { Idle, Walk, Attack, Hit, Death }
+
+        [Tooltip("The characters to show, left to right.")]
+        public List<UnitDefinition> units = new List<UnitDefinition>();
+        [Tooltip("Gives the team colors.")]
+        public BattleSettings settings;
+        [Tooltip("Space between characters.")]
+        public float spacing = 1.4f;
+
+        class Entry { public UnitDefinition def; public Transform root; public UnitRig rig; public string sig; }
+        readonly List<Entry> entries = new List<Entry>();
+        Anim anim = Anim.Attack;
+        float speed = 1f, clock;
+        bool enemyColors;
+        int facing = 1, level = 1, focus = -1;   // focus -1 = show everyone
+        Transform ground;
+        bool dirty;
+
+        void OnEnable()
+        {
+#if UNITY_EDITOR
+            UnityEditor.SceneManagement.PrefabStage.prefabSaved += OnPrefabSaved;
+#endif
+        }
+
+        void OnDisable()
+        {
+#if UNITY_EDITOR
+            UnityEditor.SceneManagement.PrefabStage.prefabSaved -= OnPrefabSaved;
+#endif
+        }
+
+        void OnPrefabSaved(GameObject _) => dirty = true;
+
+        void Start()
+        {
+            Time.timeScale = 1f;
+            ground = Shapes.Add(transform, "Ground", Shapes.Square, new Color(0.3f, 0.3f, 0.3f), new Vector2(0, -0.02f),
+                                new Vector2(40f, 0.03f), 0).transform;
+            RebuildAll();
+        }
+
+        static string Signature(UnitDefinition d) =>
+            d == null ? "" : $"{(d.look != null ? d.look.name : "-")}|{d.height}|{d.weapon}|{d.attackStyle}";
+
+        void RebuildAll()
+        {
+            foreach (var e in entries) if (e.root != null) Destroy(e.root.gameObject);
+            entries.Clear();
+            for (int i = 0; i < units.Count; i++)
+            {
+                if (units[i] == null) continue;
+                var root = new GameObject(units[i].displayName).transform;
+                root.SetParent(transform, false);
+                entries.Add(new Entry { def = units[i], root = root });
+            }
+            for (int i = 0; i < entries.Count; i++) BuildOne(entries[i], i);
+            clock = 0f;
+        }
+
+        void BuildOne(Entry e, int index)
+        {
+            for (int c = e.root.childCount - 1; c >= 0; c--) Destroy(e.root.GetChild(c).gameObject);
+            e.root.localPosition = new Vector3((index - (entries.Count - 1) / 2f) * spacing, 0, 0);
+            e.rig = UnitRig.Build(e.root, e.def, BodyColor, facing);
+            if (level > 1) e.rig.SetLevel(level, 1f + (level - 1) * 0.07f);
+            e.sig = Signature(e.def);
+        }
+
+        Color BodyColor => settings == null ? Color.black : (enemyColors ? settings.smudgeBodyColor : settings.inkBodyColor);
+
+        void Update()
+        {
+            var kb = Keyboard.current;
+            if (kb != null && kb.rKey.wasPressedThisFrame) dirty = true;
+            if (dirty) { dirty = false; RebuildAll(); }
+            for (int i = 0; i < entries.Count; i++)
+                if (entries[i].sig != Signature(entries[i].def)) BuildOne(entries[i], i);   // height / look changed in the Inspector
+
+            float dt = Time.deltaTime * speed;
+            clock += dt;
+            foreach (var e in entries)
+            {
+                e.root.gameObject.SetActive(focus < 0 || entries[focus] == e);
+                Animate(e, dt);
+            }
+            PlaceCamera();
+        }
+
+        void Animate(Entry e, float dt)
+        {
+            var d = e.def;
+            var rig = e.rig;
+            rig.Art.localRotation = Quaternion.identity;
+            switch (anim)
+            {
+                case Anim.Idle: rig.PoseIdle(); break;
+                case Anim.Walk: rig.PoseWalk(dt, d.moveSpeed); break;
+                case Anim.Attack:
+                {
+                    float t = clock % (d.windup + d.strike + d.recovery + 0.5f);
+                    if (t < d.windup) rig.PoseAttack(0, t / d.windup);
+                    else if ((t -= d.windup) < d.strike) rig.PoseAttack(1, t / d.strike);
+                    else if ((t -= d.strike) < d.recovery) rig.PoseAttack(2, t / d.recovery);
+                    else rig.PoseIdle();
+                    break;
+                }
+                case Anim.Hit:
+                {
+                    float t = clock % 1f;
+                    if (t < 0.35f) rig.PoseStagger(clock, d.frontShield); else rig.PoseIdle();
+                    break;
+                }
+                case Anim.Death:
+                {
+                    float t = clock % 1.8f;
+                    rig.PoseDeath(Mathf.Clamp01(t / 0.45f), -facing);
+                    break;
+                }
+            }
+        }
+
+        void PlaceCamera()
+        {
+            var cam = Camera.main;
+            if (cam == null) return;
+            if (focus >= 0 && focus < entries.Count)
+            {
+                cam.orthographicSize = 0.9f * Mathf.Max(1f, entries[focus].def.height);
+                cam.transform.position = new Vector3(entries[focus].root.position.x, 0.6f, -10f);
+            }
+            else
+            {
+                float width = Mathf.Max(1, entries.Count) * spacing + 1f;
+                cam.orthographicSize = Mathf.Max(1.6f, width / cam.aspect / 2f);
+                cam.transform.position = new Vector3(0, cam.orthographicSize * 0.55f, -10f);
+            }
+        }
+
+        // ---------- On-screen buttons ----------
+
+        void OnGUI()
+        {
+            float s = Screen.height / 720f;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(s, s, 1));
+            float w = Screen.width / s;
+            var big = new GUIStyle(GUI.skin.button) { fontSize = 15 };
+            var label = new GUIStyle(GUI.skin.label) { fontSize = 15, alignment = TextAnchor.MiddleCenter };
+            label.normal.textColor = Color.black;
+
+            float x = 10, y = 10;
+            foreach (Anim a in System.Enum.GetValues(typeof(Anim)))
+            {
+                if (Toggle(new Rect(x, y, 80, 32), anim == a, a.ToString(), big) && anim != a) { anim = a; clock = 0; }
+                x += 84;
+            }
+            x += 16;
+            foreach (var sp in new[] { 1f, 0.5f, 0.25f })
+            {
+                if (Toggle(new Rect(x, y, 60, 32), Mathf.Approximately(speed, sp), sp == 1f ? "1x" : sp + "x", big)) speed = sp;
+                x += 64;
+            }
+
+            x = 10; y = 48;
+            if (GUI.Button(new Rect(x, y, 130, 32), enemyColors ? "Team: Enemy" : "Team: Yours", big)) { enemyColors = !enemyColors; dirty = true; }
+            x += 134;
+            if (GUI.Button(new Rect(x, y, 130, 32), facing > 0 ? "Facing: Right" : "Facing: Left", big)) { facing = -facing; dirty = true; }
+            x += 134;
+            if (GUI.Button(new Rect(x, y, 100, 32), "Level " + level, big)) { level = level % 4 + 1; dirty = true; }
+            x += 104;
+            if (GUI.Button(new Rect(x, y, 120, 32), "Redraw (R)", big)) dirty = true;
+            x += 124;
+            if (focus >= 0 && GUI.Button(new Rect(x, y, 120, 32), "Show all", big)) focus = -1;
+
+            GUI.Label(new Rect(10, 86, w - 20, 24),
+                      focus < 0 ? "Click a name to zoom in on that character." : "Zoomed in. Click \"Show all\" to go back.", label);
+
+            var cam = Camera.main;
+            if (cam == null) return;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                if (focus >= 0 && focus != i) continue;
+                var p = cam.WorldToScreenPoint(entries[i].root.position + Vector3.down * 0.12f);
+                var r = new Rect(p.x / s - 80, (Screen.height - p.y) / s, 160, 28);
+                if (GUI.Button(r, entries[i].def.displayName, big)) focus = i;
+            }
+        }
+
+        static bool Toggle(Rect r, bool on, string text, GUIStyle style)
+        {
+            var old = GUI.backgroundColor;
+            if (on) GUI.backgroundColor = new Color(0.55f, 0.85f, 1f);
+            bool clicked = GUI.Button(r, text, style);
+            GUI.backgroundColor = old;
+            return clicked;
+        }
+    }
+}

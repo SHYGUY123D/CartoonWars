@@ -57,6 +57,12 @@ uses the design doc's own original name, Inkline Siege.
 - Wind-up / strike / recovery attacks; damage on the strike. Reactions from HitReactions: stagger, knockback,
   wind-up interrupts, hit-stop, screen shake. Door Guy front shield, pebbles are real objects, weapon clash (CLANG).
 - Debug overlay (F1). Shift+1-6 spawns for the enemy.
+- **Character files (2026-12-18):** each unit's drawing is a prefab in `GameData/Characters` (UnitDefinition.look),
+  made by `Inkline Siege > Characters > Make Character Files` (CharacterTools.cs) in the rest pose. UnitRig finds bones
+  by name (LegA, LegB, Torso, ArmBack, ArmFront, Hand, Weapon) and animates on top of their rest rotation/position.
+  TeamTint marks parts that take the team color. Shape sprites are in `Art/Shapes`. Empty look = drawn in code.
+- **CharacterViewer scene:** all units in a row, with Idle/Walk/Attack/Hit/Death, speed, team, facing and level buttons.
+  It redraws when a prefab is saved in Prefab Mode (PrefabStage.prefabSaved), so Andrew edits while it plays.
 
 ## Tools note
 - Asset Manager package (`com.unity.asset-manager-for-unity`) — `uam/` folder is its tracking data: commit it.
