@@ -10,19 +10,19 @@ namespace InklineSiege.Battle
     /// - The aim line is always shown. Press and drag the left mouse (pull back like a slingshot) to change the aim;
     ///   the aim stays where you leave it.
     /// - Turn the tower ON/OFF with T or the button. While ON it fires by itself along the aim line, using ammo.
-    /// - When the ammo runs out it stops and slowly recharges; it starts firing again once it is full.
-    ///   It also recharges while OFF.
+    /// - Ammo only recharges while the tower is OFF. When the ammo runs out the tower turns itself OFF
+    ///   (so it starts recharging); turn it back ON whenever you like.
     /// - Shots can never land farther than maxRangeFraction (75%) of the way from your castle to the enemy castle.
     public class QuillLauncher : MonoBehaviour
     {
         public Castle castle;
-        public float fireInterval = 1.5f;
+        public float fireInterval = 0.5f;   // seconds between shots (was 1.5)
         public float damage = 40f;
         public float splashRadius = 0.8f;
         public float power = 2.2f;          // launch speed per Unity unit dragged
         public float maxSpeed = 17f;
-        public int maxAmmo = 12;
-        public float rechargeSeconds = 2.5f; // seconds to regain 1 shot
+        public int maxAmmo = 60;
+        public float rechargeSeconds = 0.5f; // seconds (while OFF) to regain 1 shot: empty -> full in 30 s
         [Range(0f, 1f)] public float maxRangeFraction = 0.75f;
         public const float Gravity = -9.8f;
 
@@ -61,7 +61,7 @@ namespace InklineSiege.Battle
                            new Vector2(MaxX, bm.groundY + 0.15f + i * 0.3f), new Vector2(0.05f, 0.16f), -4);
         }
 
-        public void Toggle() => IsOn = !IsOn;
+        public void Toggle() { IsOn = !IsOn; Recharging = false; }
 
         void Update()
         {
@@ -74,17 +74,17 @@ namespace InklineSiege.Battle
             if (kb != null && kb.tKey.wasPressedThisFrame) Toggle();
             HandleAimInput(cam);
 
-            // Recharge: always, a little at a time. Empty = locked until full again.
-            if (Ammo < maxAmmo) Ammo = Mathf.Min(maxAmmo, Ammo + Time.deltaTime / rechargeSeconds);
+            // Recharge only while OFF.
+            if (!IsOn && Ammo < maxAmmo) Ammo = Mathf.Min(maxAmmo, Ammo + Time.deltaTime / rechargeSeconds);
             if (Recharging && Ammo >= maxAmmo) Recharging = false;
 
-            bool canFire = IsOn && !Recharging && Ammo >= 1f;
+            bool canFire = IsOn && Ammo >= 1f;
             if (canFire && Time.time >= nextShot)
             {
                 nextShot = Time.time + fireInterval;
                 Ammo -= 1f;
-                if (Ammo < 1f) Recharging = true;
                 LauncherShell.Fire(transform.position, aim, damage, splashRadius, MaxX);
+                if (Ammo < 1f) { IsOn = false; Recharging = true; }   // empty: switch off and start recharging
             }
             ShowArc(aim, canFire);
         }
@@ -156,7 +156,7 @@ namespace InklineSiege.Battle
             float f = Mathf.Clamp01(Ammo / maxAmmo);
             ammoFill.transform.localScale = new Vector3(BarWidth * f, 0.09f, 1);
             ammoFill.transform.localPosition = new Vector3(-BarWidth * (1 - f) / 2f, -0.45f, 0);
-            ammoFill.color = Recharging ? new Color(0.95f, 0.55f, 0.15f) : IsOn ? new Color(0.2f, 0.45f, 0.95f) : new Color(0.5f, 0.5f, 0.5f);
+            ammoFill.color = IsOn ? new Color(0.2f, 0.45f, 0.95f) : new Color(0.95f, 0.55f, 0.15f);   // blue = firing, orange = charging
         }
 
         void ShowDots(bool on) { foreach (var d in dots) d.enabled = on; }

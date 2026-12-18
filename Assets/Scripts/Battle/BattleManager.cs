@@ -12,7 +12,21 @@ namespace InklineSiege.Battle
     /// win/lose checks and the on-screen battle UI.
     public class BattleManager : MonoBehaviour
     {
-        public static BattleManager Instance { get; private set; }
+        // Unity's fast "Enter Play Mode" (no domain reload) keeps static values between plays, so the
+        // instance is found again if it ever goes missing, and cleared when the game starts.
+        static BattleManager instance;
+        public static BattleManager Instance
+        {
+            get
+            {
+                if (instance == null) instance = FindAnyObjectByType<BattleManager>();
+                return instance;
+            }
+            private set => instance = value;
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => instance = null;
 
         [Header("Stage")]
         public string stageId = "stage_01";
@@ -70,7 +84,7 @@ namespace InklineSiege.Battle
             BuildLane();
         }
 
-        void OnDestroy() { if (Instance == this) Instance = null; }
+        void OnDestroy() { if (instance == this) instance = null; }
 
         void BuildLane()
         {
@@ -227,11 +241,11 @@ namespace InklineSiege.Battle
             if (Launcher != null)
             {
                 var tr = new Rect(W - 640, H - BarHeight + 12, 230, BarHeight - 24);
-                string state = Launcher.Recharging ? "RECHARGING" : Launcher.IsOn ? "ON" : "OFF";
+                string state = Launcher.IsOn ? "ON" : Launcher.Ammo < Launcher.maxAmmo ? (Launcher.Recharging ? "EMPTY - charging" : "OFF - charging") : "OFF";
                 if (GUI.Button(tr, $"[T] Tower: {state}\nAmmo {Mathf.FloorToInt(Launcher.Ammo)} / {Launcher.maxAmmo}", button)) Launcher.Toggle();
                 float af = Mathf.Clamp01(Launcher.Ammo / Launcher.maxAmmo);
                 var old = GUI.color;
-                GUI.color = Launcher.Recharging ? new Color(0.95f, 0.55f, 0.15f) : new Color(0.2f, 0.45f, 0.95f);
+                GUI.color = Launcher.IsOn ? new Color(0.2f, 0.45f, 0.95f) : new Color(0.95f, 0.55f, 0.15f);
                 GUI.DrawTexture(new Rect(tr.x + 10, tr.yMax - 16, (tr.width - 20) * af, 8), Texture2D.whiteTexture);
                 GUI.color = old;
             }
