@@ -44,7 +44,7 @@ uses the design doc's own original name, Inkline Siege.
 - [x] Enemy waves from stage_01.json, then a random pool that speeds up; victory / defeat screen + Play again
 - [ ] Andrew play-tests stage 1 -> then push to dev
 - [ ] Enemy stats, Ink Well numbers and launcher power are guesses (not in the design doc) — tune after play-testing
-- [ ] Asset Manager (Unity Cloud art library) installed: needs a Unity Cloud project linked (Andrew)
+- [x] Asset Manager connected (2026-12-18): Unity Cloud project "InklineSiege" (org andrewdonahue123d), empty library
 - [ ] Next: hero spells, unit XP/levels, evolution (Tier II), loadout screen, save system
 - [ ] Real art later: draw units in Blender Grease Pencil or LibreSprite -> sprite sheets
 
