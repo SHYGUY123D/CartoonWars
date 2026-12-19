@@ -37,12 +37,6 @@ namespace InklineSiege.World
             new Vector2(4.6f, 1.85f), new Vector2(7.5f, 2.65f),
         };
         static readonly float[] LevelAt = { 0.12f, 0.33f, 0.54f, 0.76f, 1f };   // where each level sits along the path
-        // Evil board colors: burnt stone, dried blood, ember, old bone (repeating like a board game, but grim).
-        static readonly Color[] TileColors =
-        {
-            new Color(0.2f, 0.09f, 0.08f), new Color(0.5f, 0.07f, 0.07f), new Color(0.78f, 0.3f, 0.08f),
-            new Color(0.2f, 0.09f, 0.08f), new Color(0.5f, 0.07f, 0.07f), new Color(0.72f, 0.65f, 0.52f),
-        };
         static readonly Color RingColor = new Color(0.55f, 0.08f, 0.06f);
         const float NodeSize = 0.7f;   // icons drawn at 70% (Andrew: they were too big)
         const float TileStep = 0.78f, HeroScale = 0.95f, NodeRadius = 0.95f * NodeSize;
@@ -185,32 +179,7 @@ namespace InklineSiege.World
 
         void BuildTiles()
         {
-            int n = 0;
-            for (float d = 0.2f; d < total - 0.2f; d += TileStep)
-            {
-                bool nearNode = false;
-                for (int l = 1; l <= 5; l++) if (Mathf.Abs(d - NodeD(l)) < NodeRadius + 0.25f) nearNode = true;
-                if (nearNode) continue;
-                var p = PointAt(d, out var tan);
-                float ang = Mathf.Atan2(tan.y, tan.x) * Mathf.Rad2Deg;
-                // Lava glowing up through the cracks between the slabs.
-                var seam = Shapes.Add(transform, "LavaSeam", Shapes.Square, HellTheme.Lava, p, new Vector2(0.8f, 0.6f), -1, ang);
-                seam.gameObject.AddComponent<Glow>().Init(new Color(0.75f, 0.2f, 0.05f), HellTheme.Lava, 0.4f);
-                Shapes.Add(transform, "TileEdge", Shapes.Square, CartoonUI.Ink, p, new Vector2(0.66f, 0.54f), 0, ang);
-                var c = TileColors[n % TileColors.Length];
-                Shapes.Add(transform, "Tile", Shapes.Square, c, p, new Vector2(0.56f, 0.44f), 1, ang);
-                // A crack across some slabs, a tiny skull on every 7th.
-                if (n % 3 == 1)
-                    Shapes.Add(transform, "Crack", Shapes.Square, new Color(0.05f, 0.02f, 0.02f, 0.8f), p, new Vector2(0.4f, 0.03f), 1, ang + 35f);
-                if (n % 7 == 3)
-                {
-                    Shapes.Add(transform, "SkullHead", Shapes.Circle, HellTheme.Bone, p + new Vector2(0, 0.03f), Vector2.one * 0.22f, 2);
-                    Shapes.Add(transform, "SkullJaw", Shapes.Square, HellTheme.Bone, p + new Vector2(0, -0.08f), new Vector2(0.12f, 0.08f), 2);
-                    Shapes.Add(transform, "SkullEye", Shapes.Circle, CartoonUI.Ink, p + new Vector2(-0.045f, 0.03f), Vector2.one * 0.06f, 3);
-                    Shapes.Add(transform, "SkullEye", Shapes.Circle, CartoonUI.Ink, p + new Vector2(0.045f, 0.03f), Vector2.one * 0.06f, 3);
-                }
-                n++;
-            }
+            // No road tiles (Andrew didn't like them). The hero still walks the same invisible route between the icons.
             // START sign at the beginning.
             var s = PointAt(0f, out _);
             Shapes.Add(transform, "StartPost", Shapes.Square, CartoonUI.Ink, s + new Vector2(-0.1f, 0.45f), new Vector2(0.08f, 0.9f), 2);
