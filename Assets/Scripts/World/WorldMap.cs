@@ -37,13 +37,15 @@ namespace InklineSiege.World
             new Vector2(4.6f, 1.85f), new Vector2(7.5f, 2.65f),
         };
         static readonly float[] LevelAt = { 0.12f, 0.33f, 0.54f, 0.76f, 1f };   // where each level sits along the path
+        // Evil board colors: burnt stone, dried blood, ember, old bone (repeating like a board game, but grim).
         static readonly Color[] TileColors =
         {
-            new Color(0.95f, 0.25f, 0.25f), new Color(1f, 0.6f, 0.15f), new Color(1f, 0.88f, 0.25f),
-            new Color(0.45f, 0.85f, 0.35f), new Color(0.35f, 0.6f, 1f), new Color(0.7f, 0.45f, 0.95f),
+            new Color(0.2f, 0.09f, 0.08f), new Color(0.5f, 0.07f, 0.07f), new Color(0.78f, 0.3f, 0.08f),
+            new Color(0.2f, 0.09f, 0.08f), new Color(0.5f, 0.07f, 0.07f), new Color(0.72f, 0.65f, 0.52f),
         };
-        static readonly Color[] RingColors = { CartoonUI.Green, CartoonUI.Blue, CartoonUI.Yellow, CartoonUI.Orange, CartoonUI.Red };
-        const float TileStep = 0.78f, HeroScale = 0.95f, NodeRadius = 0.95f;
+        static readonly Color RingColor = new Color(0.55f, 0.08f, 0.06f);
+        const float NodeSize = 0.7f;   // icons drawn at 70% (Andrew: they were too big)
+        const float TileStep = 0.78f, HeroScale = 0.95f, NodeRadius = 0.95f * NodeSize;
 
         class Node { public Transform root; public float d; public int level; public float punch; }
 
@@ -120,7 +122,7 @@ namespace InklineSiege.World
         }
 
         float NodeD(int level) => LevelAt[level - 1] * total;
-        float Approach(int level) => Mathf.Max(0f, NodeD(level) - 1.5f);   // the hero waits just before the icon
+        float Approach(int level) => Mathf.Max(0f, NodeD(level) - 1.4f);   // the hero waits just before the icon
 
         // ---------- art ----------
 
@@ -191,15 +193,28 @@ namespace InklineSiege.World
                 if (nearNode) continue;
                 var p = PointAt(d, out var tan);
                 float ang = Mathf.Atan2(tan.y, tan.x) * Mathf.Rad2Deg;
-                Shapes.Add(transform, "TileEdge", Shapes.Square, CartoonUI.Ink, p, new Vector2(0.66f, 0.56f), 0, ang);
-                Shapes.Add(transform, "Tile", Shapes.Square, TileColors[n % TileColors.Length], p, new Vector2(0.56f, 0.46f), 1, ang);
-                Shapes.Add(transform, "Shine", Shapes.Square, new Color(1, 1, 1, 0.35f), p + new Vector2(-tan.y, tan.x) * 0.12f, new Vector2(0.4f, 0.07f), 1, ang);
+                // Lava glowing up through the cracks between the slabs.
+                var seam = Shapes.Add(transform, "LavaSeam", Shapes.Square, HellTheme.Lava, p, new Vector2(0.8f, 0.6f), -1, ang);
+                seam.gameObject.AddComponent<Glow>().Init(new Color(0.75f, 0.2f, 0.05f), HellTheme.Lava, 0.4f);
+                Shapes.Add(transform, "TileEdge", Shapes.Square, CartoonUI.Ink, p, new Vector2(0.66f, 0.54f), 0, ang);
+                var c = TileColors[n % TileColors.Length];
+                Shapes.Add(transform, "Tile", Shapes.Square, c, p, new Vector2(0.56f, 0.44f), 1, ang);
+                // A crack across some slabs, a tiny skull on every 7th.
+                if (n % 3 == 1)
+                    Shapes.Add(transform, "Crack", Shapes.Square, new Color(0.05f, 0.02f, 0.02f, 0.8f), p, new Vector2(0.4f, 0.03f), 1, ang + 35f);
+                if (n % 7 == 3)
+                {
+                    Shapes.Add(transform, "SkullHead", Shapes.Circle, HellTheme.Bone, p + new Vector2(0, 0.03f), Vector2.one * 0.22f, 2);
+                    Shapes.Add(transform, "SkullJaw", Shapes.Square, HellTheme.Bone, p + new Vector2(0, -0.08f), new Vector2(0.12f, 0.08f), 2);
+                    Shapes.Add(transform, "SkullEye", Shapes.Circle, CartoonUI.Ink, p + new Vector2(-0.045f, 0.03f), Vector2.one * 0.06f, 3);
+                    Shapes.Add(transform, "SkullEye", Shapes.Circle, CartoonUI.Ink, p + new Vector2(0.045f, 0.03f), Vector2.one * 0.06f, 3);
+                }
                 n++;
             }
             // START sign at the beginning.
             var s = PointAt(0f, out _);
             Shapes.Add(transform, "StartPost", Shapes.Square, CartoonUI.Ink, s + new Vector2(-0.1f, 0.45f), new Vector2(0.08f, 0.9f), 2);
-            Shapes.Add(transform, "StartFlag", Shapes.Triangle, CartoonUI.Green, s + new Vector2(0.16f, 0.72f), new Vector2(0.36f, 0.5f), 2, -90f);
+            Shapes.Add(transform, "StartFlag", Shapes.Triangle, new Color(0.6f, 0.06f, 0.06f), s + new Vector2(0.16f, 0.72f), new Vector2(0.36f, 0.5f), 2, -90f);
         }
 
         void BuildNode(int level)
@@ -212,7 +227,8 @@ namespace InklineSiege.World
 
             bool locked = level > Unlocked, beaten = level < Unlocked;
             Shapes.Add(root, "Edge", Shapes.Circle, CartoonUI.Ink, Vector2.zero, Vector2.one * 2.05f, 2);
-            Shapes.Add(root, "Ring", Shapes.Circle, locked ? new Color(0.45f, 0.4f, 0.4f) : RingColors[level - 1], Vector2.zero, Vector2.one * 1.9f, 3);
+            var ring = Shapes.Add(root, "Ring", Shapes.Circle, locked ? new Color(0.3f, 0.26f, 0.26f) : RingColor, Vector2.zero, Vector2.one * 1.9f, 3);
+            if (level == Mathf.Clamp(Unlocked, 1, 5)) ring.gameObject.AddComponent<Glow>().Init(RingColor, HellTheme.Lava, 0.6f);   // the level you're on glows
             Shapes.Add(root, "Inside", Shapes.Circle, new Color(0.24f, 0.07f, 0.06f), Vector2.zero, Vector2.one * 1.55f, 4);
 
             var icon = new GameObject("Icon").transform;
@@ -242,11 +258,11 @@ namespace InklineSiege.World
             }
             else if (beaten)
             {
-                // Green check badge = already beaten.
+                // Gold check badge = already beaten.
                 Shapes.Add(root, "BadgeEdge", Shapes.Circle, CartoonUI.Ink, new Vector2(0.68f, 0.68f), Vector2.one * 0.6f, 8);
-                Shapes.Add(root, "Badge", Shapes.Circle, CartoonUI.Green, new Vector2(0.68f, 0.68f), Vector2.one * 0.5f, 8);
-                Shapes.Add(root, "Tick", Shapes.Square, Color.white, new Vector2(0.61f, 0.65f), new Vector2(0.18f, 0.08f), 9, -45f);
-                Shapes.Add(root, "Tick", Shapes.Square, Color.white, new Vector2(0.72f, 0.7f), new Vector2(0.3f, 0.08f), 9, 50f);
+                Shapes.Add(root, "Badge", Shapes.Circle, new Color(0.95f, 0.7f, 0.2f), new Vector2(0.68f, 0.68f), Vector2.one * 0.5f, 8);
+                Shapes.Add(root, "Tick", Shapes.Square, new Color(0.25f, 0.04f, 0.03f), new Vector2(0.61f, 0.65f), new Vector2(0.18f, 0.08f), 9, -45f);
+                Shapes.Add(root, "Tick", Shapes.Square, new Color(0.25f, 0.04f, 0.03f), new Vector2(0.72f, 0.7f), new Vector2(0.3f, 0.08f), 9, 50f);
             }
         }
 
@@ -362,7 +378,7 @@ namespace InklineSiege.World
                 if (n.level == Mathf.Clamp(Unlocked, 1, 5) && !Busy) s += 0.05f * Mathf.Sin(Time.time * 3f);   // current level breathes
                 if (hovered >= 0 && nodes[hovered] == n && n.level <= Unlocked) s += 0.1f;
                 if (n.punch > 0f) { s += Mathf.Sin(n.punch * Mathf.PI) * 0.35f; n.punch -= dt * 1.6f; }
-                n.root.localScale = Vector3.one * s;
+                n.root.localScale = Vector3.one * (s * NodeSize);
             }
         }
 
@@ -416,7 +432,7 @@ namespace InklineSiege.World
             if (cam != null)
                 foreach (var n in nodes)
                 {
-                    Vector3 sp = cam.WorldToScreenPoint(n.root.position + Vector3.down * 1.25f);
+                    Vector3 sp = cam.WorldToScreenPoint(n.root.position + Vector3.down * (1.25f * NodeSize + 0.05f));
                     var r = new Rect(sp.x / s - 160, (Screen.height - sp.y) / s - 20, 320, 40);
                     var b = n.level - 1 < botLevels.Count ? botLevels[n.level - 1] : null;
                     bool locked = n.level > Unlocked;
