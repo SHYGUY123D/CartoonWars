@@ -92,6 +92,16 @@ namespace InklineSiege.Core
             return s;
         }
 
+        /// A plain flat bar (for small fill bars, where the rounded shape would look squashed).
+        public static void Bar(Rect r, Color c)
+        {
+            if (Event.current.type != EventType.Repaint || r.width <= 0) return;
+            var old = GUI.color;
+            GUI.color = Fix(c);
+            GUI.DrawTexture(r, Texture2D.whiteTexture);
+            GUI.color = old;
+        }
+
         /// A paper panel with an ink outline and a shadow.
         public static void Panel(Rect r, Color? color = null)
         {
@@ -117,6 +127,50 @@ namespace InklineSiege.Core
                     if (dx != 0 || dy != 0) GUI.Label(new Rect(r.x + dx * o, r.y + dy * o, r.width, r.height), text, outline);
             GUI.Label(new Rect(r.x + o * 0.6f, r.y + o * 1.6f, r.width, r.height), text, outline);   // deeper shadow
             GUI.Label(r, text, Text(size, fill));
+        }
+
+        /// Up / down arrow text: the triangle if the cartoon font has it, otherwise a word.
+        public static string ArrowUp => Font != null && Font.HasCharacter('\u25B2') ? "\u25B2" : "UP";
+        public static string ArrowDown => Font != null && Font.HasCharacter('\u25BC') ? "\u25BC" : "DOWN";
+
+        /// A cartoon button you HOLD (like the arrow keys). Returns true every frame it is held down.
+        public static bool HoldButton(Rect r, string text, Color color, int fontSize = 24, bool enabled = true)
+        {
+            bool held = enabled && r.Contains(Event.current.mousePosition) && Mouse.current != null && Mouse.current.leftButton.isPressed;
+            float lift = held ? 4f : 0f, shadow = held ? 3f : 8f;
+            var body = new Rect(r.x, r.y + lift, r.width, r.height);
+            DrawShape(new Rect(r.x + shadow * 0.6f, r.y + shadow, r.width, r.height), new Color(0, 0, 0, enabled ? 0.35f : 0.15f));
+            DrawShape(body, enabled ? (held ? Color.Lerp(color, Color.white, 0.25f) : color) : Color.Lerp(color, Grey, 0.75f));
+            GUI.Label(body, text, Text(fontSize, enabled ? Ink : new Color(0.35f, 0.35f, 0.35f)));
+            return held;
+        }
+
+        /// The tower's big FIRE button. It throbs when ready, flickers red-hot while firing, and shows ammo inside.
+        /// Returns true while held down.
+        public static bool FireButton(Rect r, float ammo01, bool firing, bool enabled, string sub)
+        {
+            bool held = enabled && r.Contains(Event.current.mousePosition) && Mouse.current != null && Mouse.current.leftButton.isPressed;
+            float t = Time.unscaledTime;
+            float scale = firing || held ? 0.94f : enabled ? 1f + 0.04f * Mathf.Sin(t * 5f) : 1f;
+            var oldMatrix = GUI.matrix;
+            GUIUtility.ScaleAroundPivot(Vector2.one * scale, r.center);
+
+            Color fill = !enabled ? Color.Lerp(Red, Grey, 0.7f)
+                       : firing ? Color.Lerp(Red, Yellow, 0.5f + 0.5f * Mathf.Sin(t * 22f))
+                       : Color.Lerp(Orange, Red, 0.5f + 0.5f * Mathf.Sin(t * 3f));
+            float shadow = firing || held ? 3f : 9f;
+            DrawShape(new Rect(r.x + shadow * 0.6f, r.y + shadow, r.width, r.height), new Color(0, 0, 0, 0.35f));
+            DrawShape(r, fill);
+            Title(new Rect(r.x, r.y + 2, r.width, r.height * 0.62f), enabled ? (firing ? "FIRING!" : "FIRE!") : "RELOAD", 44,
+                  enabled ? Yellow : new Color(0.85f, 0.85f, 0.85f));
+            GUI.Label(new Rect(r.x, r.y + r.height * 0.52f, r.width, 26), sub, Text(16, Ink));
+            // Ammo bar
+            var bar = new Rect(r.x + 18, r.yMax - 24, r.width - 36, 12);
+            Bar(bar, new Color(0, 0, 0, 0.45f));
+            Bar(new Rect(bar.x, bar.y, bar.width * Mathf.Clamp01(ammo01), bar.height), firing ? Yellow : Blue);
+
+            GUI.matrix = oldMatrix;
+            return held;
         }
 
         /// Cartoon button. Returns true when clicked. Disabled buttons are greyed out.

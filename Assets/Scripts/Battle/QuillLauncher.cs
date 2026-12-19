@@ -7,12 +7,11 @@ using UnityEngine.InputSystem;
 
 namespace InklineSiege.Battle
 {
-    /// The castle's tower cannon (Quill Launcher).
-    /// - The aim line is always shown. Press and drag the left mouse (pull back like a slingshot) to change the aim;
-    ///   the aim stays where you leave it.
-    /// - Turn the tower ON/OFF with T or the button. While ON it fires by itself along the aim line, using ammo.
-    /// - Ammo only recharges while the tower is OFF. When the ammo runs out the tower turns itself OFF
-    ///   (so it starts recharging); turn it back ON whenever you like.
+    /// The castle's tower (Quill Launcher). It throws big spear-arrows.
+    /// - Player: Up/Down arrows (or W/S, or the on-screen arrow buttons) move the aim farther/closer.
+    ///   HOLD the big FIRE button (or Space) to shoot along the aim line, using ammo.
+    /// - Ammo only recharges while you are not firing. Empty = it stops until it has ammo again.
+    /// - The bot turns it on/off and aims with AimAt (same rules, same ammo).
     /// - Shots can never land farther than maxRangeFraction (75%) of the way from your castle to the enemy castle.
     public class QuillLauncher : MonoBehaviour
     {
@@ -35,8 +34,14 @@ namespace InklineSiege.Battle
 
         Vector2 aim;   // launch velocity
         float nextShot;
-        bool aiming;
-        Vector2 pressScreen, aimAtPress;
+
+        // Player aim: where the shot lands (x). Moved by Up/Down.
+        public float AimX { get; private set; }
+        public float MinX => castle.X + Dir * 2f;
+        /// Set by the battle screen each frame: FIRE button held, arrow buttons (+1 farther, -1 closer).
+        [System.NonSerialized] public bool hudFire;
+        [System.NonSerialized] public int hudAim;
+        int shotsThisVolley;
         readonly List<SpriteRenderer> dots = new List<SpriteRenderer>();
         SpriteRenderer ammoFill;
         const float BarWidth = 0.8f;
@@ -50,7 +55,6 @@ namespace InklineSiege.Battle
                 dots.Add(d);
             }
             transform.position = castle.LauncherPoint;
-            aim = new Vector2(8f * Dir, 6f);
             Ammo = MaxAmmo;
             Shapes.Add(transform, "Barrel", Shapes.Circle, new Color(0.15f, 0.15f, 0.15f), Vector2.zero, new Vector2(0.45f, 0.45f), 3);
             Shapes.Add(transform, "AmmoBack", Shapes.Square, new Color(0, 0, 0, 0.5f), new Vector2(0, -0.45f), new Vector2(BarWidth + 0.06f, 0.14f), 4);
@@ -60,6 +64,8 @@ namespace InklineSiege.Battle
             var other = castle.team == Team.Ink ? bm.EnemyCastle : bm.PlayerCastle;
             MaxX = castle.X + S.towerMaxRange * (other.X - castle.X);
             if (!playerControlled) ammoFill.color = new Color(0.75f, 0.25f, 0.55f);
+            AimX = Mathf.Lerp(MinX, MaxX, 0.5f);
+            AimAt(AimX, 0f);
             // Dashed marker on the ground showing your tower's farthest reach.
             if (playerControlled)
             for (int i = 0; i < 6; i++)
@@ -96,14 +102,9 @@ namespace InklineSiege.Battle
             var bm = BattleManager.Instance;
             var cam = Camera.main;
             UpdateAmmoBar();
-            if (bm == null || bm.IsOver || !bm.Started) { ShowDots(false); aiming = false; return; }
+            if (bm == null || bm.IsOver || !bm.Started) { ShowDots(false); hudFire = false; hudAim = 0; return; }
 
-            if (playerControlled)
-            {
-                var kb = Keyboard.current;
-                if (kb != null && kb.tKey.wasPressedThisFrame) Toggle();
-                if (cam != null) HandleAimInput(cam);
-            }
+            if (playerControlled) PlayerInput(bm);
 
             // Recharge only while OFF.
             if (!IsOn && Ammo < MaxAmmo) Ammo = Mathf.Min(MaxAmmo, Ammo + Time.deltaTime / S.towerRechargeSeconds);
@@ -115,35 +116,47 @@ namespace InklineSiege.Battle
                 nextShot = Time.time + S.towerFireInterval;
                 Ammo -= 1f;
                 LauncherShell.Fire(transform.position, aim, S.towerDamage, S.towerSplashRadius, MaxX, castle.team);
+                shotsThisVolley++;
                 if (Ammo < 1f)   // empty: switch off and start recharging
                 {
                     IsOn = false; Recharging = true;
-                    if (playerControlled) bm.Log?.Tower(castle.team, "ran out of ammo - switched off to recharge");
+                    if (playerControlled) bm.Log?.Tower(castle.team, $"fired {shotsThisVolley + 1} spears, ran out of ammo");
+                    shotsThisVolley = -1;
                 }
             }
             if (playerControlled) ShowArc(aim, canFire); else ShowDots(false);
         }
 
-        void HandleAimInput(Camera cam)
+        void PlayerInput(BattleManager bm)
         {
-            var mouse = Mouse.current;
-            if (mouse == null) return;
-            Vector2 pos = mouse.position.ReadValue();
-            if (mouse.leftButton.wasPressedThisFrame && !BattleManager.PointerOverBar(pos))
+            var kb = Keyboard.current;
+            int step = hudAim;
+            if (kb != null)
             {
-                aiming = true;
-                pressScreen = pos;
-                aimAtPress = aim;
+                if (kb.upArrowKey.isPressed || kb.wKey.isPressed) step = 1;
+                if (kb.downArrowKey.isPressed || kb.sKey.isPressed) step = -1;
             }
-            if (!aiming) return;
-            if (!mouse.leftButton.isPressed) { aiming = false; return; }
+            if (step != 0)
+            {
+                float speed = Mathf.Abs(MaxX - MinX) / S.towerAimSweepSeconds;
+                float lo = Mathf.Min(MinX, MaxX), hi = Mathf.Max(MinX, MaxX);
+                AimX = Mathf.Clamp(AimX + step * Dir * speed * Time.unscaledDeltaTime, lo, hi);
+                AimAt(AimX, 0f);
+            }
 
-            float unitsPerPixel = 2f * cam.orthographicSize / Screen.height;
-            Vector2 drag = (pressScreen - pos) * unitsPerPixel * power;
-            // Small drags nudge the current aim; a long drag sets a brand new aim.
-            Vector2 v = drag.magnitude > 1.5f ? drag : aimAtPress;
-            if (v.magnitude > maxSpeed) v = v.normalized * maxSpeed;
-            aim = ClampToRange(v);
+            bool fire = hudFire || (kb != null && kb.spaceKey.isPressed);
+            if (fire && Ammo < 1f) fire = false;
+            if (fire != IsOn)
+            {
+                if (fire) { IsOn = true; Recharging = false; shotsThisVolley = 0; }
+                else
+                {
+                    IsOn = false;
+                    if (shotsThisVolley > 0) bm.Log?.Tower(castle.team, $"fired {shotsThisVolley} spears (ammo left {Ammo:0})");
+                    shotsThisVolley = 0;
+                }
+            }
+            hudFire = false; hudAim = 0;   // the battle screen sets them again next frame
         }
 
         /// Where a shot fired with velocity v would hit the ground.
@@ -215,8 +228,28 @@ namespace InklineSiege.Battle
             s.radius = radius;
             s.maxX = maxX;
             s.team = team;
-            Shapes.Add(go.transform, "Ink", Shapes.Circle, new Color(0.05f, 0.05f, 0.05f), Vector2.zero, new Vector2(0.26f, 0.26f), 35);
+            // A big spear-arrow: wooden shaft, iron tip, team-colored feathers. It points where it flies.
+            var bm = BattleManager.Instance;
+            Color feathers = bm != null && bm.Settings != null
+                ? (team == Team.Ink ? new Color(0.2f, 0.45f, 0.95f) : bm.Settings.smudgeBodyColor) : Color.grey;
+            var shaft = new Color(0.45f, 0.3f, 0.15f);
+            var tip = new Color(0.2f, 0.2f, 0.22f);
+            Shapes.Add(go.transform, "Shaft", Shapes.Square, shaft, Vector2.zero, new Vector2(1.4f, 0.08f), 35);
+            // Arrowhead: a small diamond plus two swept-back barbs.
+            var head = Shapes.Add(go.transform, "Tip", Shapes.Square, tip, new Vector2(0.7f, 0f), new Vector2(0.13f, 0.13f), 36);
+            head.transform.localRotation = Quaternion.Euler(0, 0, 45f);
+            var b1 = Shapes.Add(go.transform, "Barb", Shapes.Square, tip, new Vector2(0.67f, 0.06f), new Vector2(0.26f, 0.07f), 36);
+            b1.transform.localRotation = Quaternion.Euler(0, 0, -35f);
+            var b2 = Shapes.Add(go.transform, "Barb", Shapes.Square, tip, new Vector2(0.67f, -0.06f), new Vector2(0.26f, 0.07f), 36);
+            b2.transform.localRotation = Quaternion.Euler(0, 0, 35f);
+            var f1 = Shapes.Add(go.transform, "Feather", Shapes.Square, feathers, new Vector2(-0.6f, 0.07f), new Vector2(0.28f, 0.07f), 34);
+            f1.transform.localRotation = Quaternion.Euler(0, 0, 25f);
+            var f2 = Shapes.Add(go.transform, "Feather", Shapes.Square, feathers, new Vector2(-0.6f, -0.07f), new Vector2(0.28f, 0.07f), 34);
+            f2.transform.localRotation = Quaternion.Euler(0, 0, -25f);
+            s.Point();
         }
+
+        void Point() => transform.rotation = Quaternion.Euler(0, 0, Mathf.Atan2(velocity.y, velocity.x) * Mathf.Rad2Deg);
 
         void Update()
         {
@@ -224,25 +257,48 @@ namespace InklineSiege.Battle
             if (bm == null) { Destroy(gameObject); return; }
             velocity += Vector2.up * QuillLauncher.Gravity * Time.deltaTime;
             transform.position += (Vector3)(velocity * Time.deltaTime);
+            Point();
 
             bool hitEnemy = bm.Opponents(team).Any(e => e != null && e.Alive &&
                             Mathf.Abs(e.X - transform.position.x) < e.halfWidth + 0.1f &&
                             transform.position.y < e.AimPoint.y + 0.6f && transform.position.y > bm.groundY);
             if (hitEnemy || transform.position.y <= bm.groundY || (transform.position.x - maxX) * Dir > 0)
-                Explode(bm);
+                Explode(bm, !hitEnemy && transform.position.y <= bm.groundY);
         }
 
-        void Explode(BattleManager bm)
+        void Explode(BattleManager bm, bool landed)
         {
             foreach (var e in bm.Opponents(team).ToArray())
             {
                 if (e == null || !e.Alive) continue;
                 float gap = Mathf.Abs(e.X - transform.position.x) - e.halfWidth;
                 if (gap <= radius && transform.position.y < e.AimPoint.y + 1.5f)
-                    e.ReceiveHit(new HitInfo { attacker = null, damage = damage, type = HitType.Blunt, force = HitForce.Heavy, direction = Dir });
+                    e.ReceiveHit(new HitInfo { attacker = null, damage = damage, type = HitType.Spear, force = HitForce.Light, direction = Dir });
             }
-            Splat.At(new Vector3(transform.position.x, Mathf.Max(transform.position.y, bm.groundY + 0.1f), 0), radius);
-            Destroy(gameObject);
+            Splat.At(new Vector3(transform.position.x, Mathf.Max(transform.position.y, bm.groundY + 0.1f), 0), radius * 0.6f);
+            if (!landed) { Destroy(gameObject); return; }
+            // Missed everyone: leave the spear stuck in the ground (tip just under it) for a moment, then fade it out.
+            Vector3 fwd = transform.right;
+            var p = transform.position;
+            transform.position = new Vector3(p.x, bm.groundY, p.z) - fwd * 0.6f;
+            gameObject.AddComponent<StuckSpear>();
+            Destroy(this);
+        }
+    }
+
+    /// A spent spear sticking out of the ground: stays a moment, then fades away.
+    public class StuckSpear : MonoBehaviour
+    {
+        float t;
+        SpriteRenderer[] parts;
+        Color[] start;
+        void Start() { parts = GetComponentsInChildren<SpriteRenderer>(); start = parts.Select(r => r.color).ToArray(); }
+        void Update()
+        {
+            t += Time.deltaTime;
+            float a = Mathf.Clamp01(1.5f - t);   // 0.5 s solid, then a 1 s fade
+            for (int i = 0; i < parts.Length; i++) { var c = start[i]; c.a *= a; parts[i].color = c; }
+            if (t >= 1.5f) Destroy(gameObject);
         }
     }
 

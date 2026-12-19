@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::InklineSiege.Units.UnitDefinition
   displayName: Pitchfork Farmer
   slotOrder: 4
+  role: 2
   notes: Reach. Pokes from a step back. Goes down fast.
   inkCost: 25
   xpValueEqualsInkCost: 1

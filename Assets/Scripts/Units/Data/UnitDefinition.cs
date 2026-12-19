@@ -12,6 +12,8 @@ namespace InklineSiege.Units
         public string displayName = "New Unit";
         [Tooltip("Where it sits on the spawn bar. 1 = first button (key 1).")]
         public int slotOrder = 1;
+        [Tooltip("The unit's job. Tank = takes less knockback (how much: Battle Settings > Tank Knockback).")]
+        public UnitRole role = UnitRole.Melee;
         [TextArea(2, 4)] public string notes;
 
         [Header("Cost & XP")]

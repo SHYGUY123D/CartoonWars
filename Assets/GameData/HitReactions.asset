@@ -83,3 +83,10 @@ MonoBehaviour:
     knockback: 45
     interruptsWindup: 1
     hitStop: 0.05
+  - label: 'Spear (castle tower): small stun, tiny push'
+    hitType: 5
+    force: 0
+    stagger: 0.08
+    knockback: 6
+    interruptsWindup: 0
+    hitStop: 0.02

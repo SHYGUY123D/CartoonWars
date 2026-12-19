@@ -285,6 +285,7 @@ namespace InklineSiege.Units
 
             var rule = bm != null && bm.Reactions != null ? bm.Reactions.Find(hit.type, hit.force) : HitReactionTable.Default;
             float kb = rule.knockback * PxToUnits, st = rule.stagger;
+            if (Def.role == UnitRole.Tank && bm != null && bm.Settings != null) kb *= bm.Settings.tankKnockback;   // tanks stand their ground
             if (shield) { kb *= Def.shieldKnockback; st *= 0.3f; shieldShudder = 0.25f; }
 
             if (Current == State.Windup && rule.interruptsWindup && !shield)

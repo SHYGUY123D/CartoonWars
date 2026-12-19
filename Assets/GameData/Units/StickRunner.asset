@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::InklineSiege.Units.UnitDefinition
   displayName: Stick Runner
   slotOrder: 6
+  role: 4
   notes: Fast skirmisher. Just a guy running with a stick. Great at sneaking last hits.
   inkCost: 8
   xpValueEqualsInkCost: 1

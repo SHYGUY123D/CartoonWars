@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::InklineSiege.Units.UnitDefinition
   displayName: Door Guy
   slotOrder: 5
+  role: 3
   notes: Tank. Hides behind a shed door he ripped off. Barely hits. Lower XP curve.
   inkCost: 35
   xpValueEqualsInkCost: 1

@@ -358,7 +358,7 @@ namespace InklineSiege.Battle
             GUI.Label(new Rect(W - 820, 52, 800, 36), Opponent != null ? $"Bot: Level {Opponent.level} {Opponent.displayName}   (ink {EnemyEco.ink:0})" : "Classic waves",
                       new GUIStyle(small) { alignment = TextAnchor.UpperRight });
             GUI.Label(new Rect(20, 50, 900, 40), $"Ink  {Mathf.FloorToInt(ink)} / {InkCap}   (+{InkRate}/s)     Army  {population} / {settings.popCap}", label);
-            GUI.Label(new Rect(20, 90, 1400, 30), $"{Mathf.FloorToInt(BattleTime / 60)}:{Mathf.FloorToInt(BattleTime % 60):00}  ·  drag = aim tower, T = tower on/off  ·  Shift+number = send for ENEMY  ·  F1 = debug info", small);
+            GUI.Label(new Rect(20, 90, 1400, 30), $"{Mathf.FloorToInt(BattleTime / 60)}:{Mathf.FloorToInt(BattleTime % 60):00}  ·  Up/Down = aim tower, hold Space or FIRE = shoot  ·  Shift+number = send for ENEMY  ·  F1 = debug info", small);
             DrawMinimap(new Rect(W / 2 - 300, 16, 600, 26));
             if (!IsOver && CartoonUI.Button(new Rect(W / 2 + 320, 8, 120, 50), "Menu", CartoonUI.Grey, 22)) GoToMenu();
 
@@ -374,17 +374,20 @@ namespace InklineSiege.Battle
                 if (left > 0 && d.spawnCooldown > 0) CartoonUI.Shade(r, Mathf.Clamp01(left / d.spawnCooldown));
             }
 
-            // Bottom right: tower toggle + ammo, Ink Well upgrade, speed, debug.
-            if (Launcher != null)
+            // Bottom right: tower aim arrows + big FIRE button, Ink Well upgrade, speed, debug.
+            if (Launcher != null && !IsOver)
             {
-                var tr = new Rect(W - 720, H - BarHeight + 14, 230, bh);
-                string state = Launcher.IsOn ? "ON" : Launcher.Ammo < Launcher.MaxAmmo ? (Launcher.Recharging ? "EMPTY" : "charging") : "OFF";
-                if (CartoonUI.Button(tr, $"Tower: {state}\n<size=17>T  ·  ammo {Mathf.FloorToInt(Launcher.Ammo)} / {Launcher.MaxAmmo}</size>",
-                                     Launcher.IsOn ? CartoonUI.Blue : CartoonUI.Orange, 24)) Launcher.Toggle();
-                var old = GUI.color;
-                GUI.color = Launcher.IsOn ? new Color(0.15f, 0.35f, 0.9f) : new Color(0.85f, 0.4f, 0.05f);
-                GUI.DrawTexture(new Rect(tr.x + 18, tr.yMax - 20, (tr.width - 36) * Mathf.Clamp01(Launcher.Ammo / Launcher.MaxAmmo), 8), Texture2D.whiteTexture);
-                GUI.color = old;
+                float ax = W - 822;
+                bool up = CartoonUI.HoldButton(new Rect(ax, H - BarHeight + 10, 90, 50), CartoonUI.ArrowUp + " far", CartoonUI.Blue, 20);
+                bool down = CartoonUI.HoldButton(new Rect(ax, H - BarHeight + 66, 90, 50), CartoonUI.ArrowDown + " near", CartoonUI.Blue, 20);
+                var fr = new Rect(W - 720, H - BarHeight - 40, 230, BarHeight + 26);   // pokes up out of the bar
+                bool fire = CartoonUI.FireButton(fr, Launcher.Ammo / Launcher.MaxAmmo, Launcher.IsOn, Launcher.Ammo >= 1f,
+                                                 $"Space  ·  ammo {Mathf.FloorToInt(Launcher.Ammo)} / {Launcher.MaxAmmo}");
+                if (Event.current.type == EventType.Repaint)
+                {
+                    if (fire) Launcher.hudFire = true;
+                    if (up) Launcher.hudAim = 1; else if (down) Launcher.hudAim = -1;
+                }
             }
             var costs = settings.inkWellCosts;
             var wr = new Rect(W - 478, H - BarHeight + 14, 210, bh);

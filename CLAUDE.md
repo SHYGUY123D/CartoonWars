@@ -117,6 +117,16 @@ uses the design doc's own original name, Inkline Siege.
 - `Battle/LevelSelect.cs`: the "Choose your opponent" panel, shared by the menu and the battle.
 - Battle HUD + win/lose panel (Next level / Play again / Main menu) and Character Viewer use CartoonUI. Tower starts OFF.
 
+## Tower controls + spears + tanks (2026-12-18, Andrew's playtest feedback)
+- Andrew: the bot used the tower easily but it was too hard to micro-manage by hand (drag aim + ON/OFF).
+- Player tower now: **Up/Down (or W/S, or the on-screen arrow buttons) move the aim farther/closer**; **hold the big animated
+  FIRE button (or Space)** to shoot. Ammo recharges while not firing. Drag-aim and the T toggle are gone (bot still uses SetOn/AimAt).
+- Shots are big spear-arrows (team-colored feathers, point along the flight, stick in the ground then fade).
+  Hit type `Spear` (own row in HitReactions: stun 0.08 s, push 6, no interrupt; was Blunt heavy 0.35 s / 40). towerDamage 10 -> 6.
+- Units have a `role` (Melee/Ranged/Reach/Tank/Fast). **Tanks take 40% knockback** from every hit (BattleSettings > Tank Knockback);
+  Door Guy's shield cuts front hits further on top.
+- Testing tip: when Unity isn't the front window, set `Application.runInBackground = true` from execute_code (runtime only).
+
 ## Tools note
 - Asset Manager package (`com.unity.asset-manager-for-unity`) — `uam/` folder is its tracking data: commit it.
 - If the "MCP for Unity" setup window pops up: close it with the X. Never click Configure.

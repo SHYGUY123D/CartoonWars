@@ -46,6 +46,13 @@ namespace InklineSiege.Battle
         [Min(0.01f)] public float towerRechargeSeconds = 0.5f;
         [Tooltip("Farthest the tower can shoot, as a fraction of the castle-to-castle distance.")]
         [Range(0.1f, 1f)] public float towerMaxRange = 0.75f;
+        [Tooltip("Seconds for the Up/Down aim to sweep from the closest to the farthest spot.")]
+        [Min(0.2f)] public float towerAimSweepSeconds = 2.5f;
+
+        [Header("Tanks")]
+        [Tooltip("Tank-class units (Door Guy...) only get pushed back this much by ANY hit (0.4 = 40%). " +
+                 "Door Guy's shield cuts front hits even more on top of this.")]
+        [Range(0f, 1f)] public float tankKnockback = 0.4f;
 
         [Header("Team colors")]
         public Color inkBodyColor = new Color(0.08f, 0.08f, 0.08f);
