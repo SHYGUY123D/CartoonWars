@@ -28,7 +28,7 @@ namespace InklineSiege.Battle
         static BattleSettings S => BattleManager.Instance.Settings;
         public int MaxAmmo => S.towerMaxAmmo;
 
-        public bool IsOn { get; private set; } = true;
+        public bool IsOn { get; private set; } = false;   // starts OFF; press T (or the button) to turn it on
         public float Ammo { get; private set; }
         public bool Recharging { get; private set; }
         public float MaxX { get; private set; }
