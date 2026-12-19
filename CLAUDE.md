@@ -129,7 +129,7 @@ uses the design doc's own original name, Inkline Siege.
 
 ## World 1: Hell + world map (2026-12-18, Andrew's request)
 - Scene order: MainMenu -> **WorldMap** -> Battle (+ CharacterViewer). `Editor/WorldMapSetup.cs` makes the WorldMap scene.
-- `World/WorldMap.cs`: Candy-Land-style board, but EVIL (Andrew: rainbow road felt too happy): burnt-stone / blood / ember / bone slabs with lava seams, cracks and little skulls; icons at 70% size (NodeSize).
+- `World/WorldMap.cs`: board map. Path = grim charred ash trail (walked part lighter + ink footprints, ahead darker), bones along it. Andrew rejected rainbow and stone-slab tiles. Icons at 70% (NodeSize). Player icon = ink drop on a bone badge above the hero; current level = crossed-swords badge.
   5 level icons: skull (L1), flame (L2), devil's pitchfork (L3), volcano (L4), demon castle (L5). Locked = grey + padlock,
   beaten = green check. Hero stick figure + yellow "you are here" arrow. After a win, "Next level >" sends
   `WorldMap.WalkFrom/WalkTo` and the hero hops along the path to the next icon ("Level N: name!" banner). Click an icon or Play.

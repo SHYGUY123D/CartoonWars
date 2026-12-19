@@ -47,7 +47,7 @@ namespace InklineSiege.World
         readonly List<float> cum = new List<float>();
         float total;
         readonly List<Node> nodes = new List<Node>();
-        Transform heroRoot, marker;
+        Transform heroRoot, marker, fightBadge;
         UnitRig rig;
         float heroD, walkStart, walkEnd, walkT = -99f, walkDuration;   // walkT: -99 = not walking
         int arriveLevel;
@@ -179,11 +179,50 @@ namespace InklineSiege.World
 
         void BuildTiles()
         {
-            // No road tiles (Andrew didn't like them). The hero still walks the same invisible route between the icons.
+            // A grim worn trail (no candy tiles - Andrew found those too playful): charred ash road with dark edges,
+            // ink footprints where you've already walked, bones along the sides. Past your current level it's darker (unexplored).
+            float walked = Approach(Mathf.Clamp(Unlocked, 1, 5));
+            var ash = new Color(0.32f, 0.13f, 0.1f);
+            var unexplored = new Color(0.22f, 0.08f, 0.07f);
+            var edge = new Color(0.1f, 0.03f, 0.03f);
+            for (float d = 0f; d <= total; d += 0.12f)
+            {
+                var p = PointAt(d, out _);
+                Shapes.Add(transform, "RoadEdge", Shapes.Circle, edge, p, Vector2.one * 0.62f, -27);
+                Shapes.Add(transform, "Road", Shapes.Circle, d <= walked ? ash : unexplored, p, Vector2.one * 0.48f, -26);
+            }
+            int step = 0;
+            for (float d = 0.3f; d <= walked; d += 0.32f, step++)
+            {
+                var p = PointAt(d, out var tan);
+                var side = new Vector2(-tan.y, tan.x) * (step % 2 == 0 ? 0.08f : -0.08f);
+                Shapes.Add(transform, "Footprint", Shapes.Circle, new Color(0.04f, 0.02f, 0.02f, 0.75f), p + side,
+                           new Vector2(0.13f, 0.07f), -25, Mathf.Atan2(tan.y, tan.x) * Mathf.Rad2Deg);
+            }
+            var rng = new System.Random(9);
+            for (float d = 1f; d < total; d += 1.6f + (float)rng.NextDouble() * 1.8f)
+            {
+                var p = PointAt(d, out var tan);
+                var side = new Vector2(-tan.y, tan.x) * (rng.NextDouble() < 0.5 ? 0.45f : -0.45f);
+                Bone(transform, p + side, (float)rng.NextDouble() * 180f);
+            }
             // START sign at the beginning.
             var s = PointAt(0f, out _);
             Shapes.Add(transform, "StartPost", Shapes.Square, CartoonUI.Ink, s + new Vector2(-0.1f, 0.45f), new Vector2(0.08f, 0.9f), 2);
             Shapes.Add(transform, "StartFlag", Shapes.Triangle, new Color(0.6f, 0.06f, 0.06f), s + new Vector2(0.16f, 0.72f), new Vector2(0.36f, 0.5f), 2, -90f);
+        }
+
+        /// A little cartoon bone lying on the ground.
+        static void Bone(Transform parent, Vector2 pos, float angle)
+        {
+            var b = new GameObject("Bone").transform;
+            b.SetParent(parent, false);
+            b.localPosition = pos;
+            b.localRotation = Quaternion.Euler(0, 0, angle);
+            Shapes.Add(b, "Shaft", Shapes.Square, HellTheme.Bone, Vector2.zero, new Vector2(0.26f, 0.05f), -25);
+            foreach (float x in new[] { -0.13f, 0.13f })
+                foreach (float y in new[] { -0.035f, 0.035f })
+                    Shapes.Add(b, "Knob", Shapes.Circle, HellTheme.Bone, new Vector2(x, y), Vector2.one * 0.07f, -25);
         }
 
         void BuildNode(int level)
@@ -305,10 +344,34 @@ namespace InklineSiege.World
                 rig = UnitRig.Build(heroRoot, hero, settings != null ? settings.inkBodyColor : Color.black, 1);
             // A glowing spot under the hero and a bouncing "you are here" arrow above, so you can't miss him.
             Shapes.Add(heroRoot, "Spot", Shapes.Circle, new Color(1f, 0.95f, 0.6f, 0.75f), new Vector2(0, 0.02f), new Vector2(0.9f, 0.3f), 8);
-            marker = new GameObject("YouAreHere").transform;
+            // Player icon: an ink drop (we are the Ink army) on a bone badge with a little pointer under it.
+            marker = new GameObject("PlayerIcon").transform;
             marker.SetParent(transform, false);
-            Shapes.Add(marker, "Edge", Shapes.Triangle, CartoonUI.Ink, Vector2.zero, new Vector2(0.55f, 0.5f), 20, 180f);
-            Shapes.Add(marker, "Arrow", Shapes.Triangle, CartoonUI.Yellow, new Vector2(0, 0.03f), new Vector2(0.4f, 0.36f), 21, 180f);
+            Shapes.Add(marker, "PointerEdge", Shapes.Triangle, CartoonUI.Ink, new Vector2(0, -0.34f), new Vector2(0.3f, 0.22f), 20, 180f);
+            Shapes.Add(marker, "Pointer", Shapes.Triangle, HellTheme.Bone, new Vector2(0, -0.32f), new Vector2(0.2f, 0.14f), 21, 180f);
+            Shapes.Add(marker, "BadgeEdge", Shapes.Circle, CartoonUI.Ink, Vector2.zero, Vector2.one * 0.66f, 20);
+            Shapes.Add(marker, "Badge", Shapes.Circle, HellTheme.Bone, Vector2.zero, Vector2.one * 0.56f, 21);
+            Shapes.Add(marker, "Drop", Shapes.Circle, CartoonUI.Ink, new Vector2(0, -0.06f), Vector2.one * 0.28f, 22);
+            Shapes.Add(marker, "DropTip", Shapes.Triangle, CartoonUI.Ink, new Vector2(0, 0.11f), new Vector2(0.2f, 0.24f), 22);
+            Shapes.Add(marker, "Shine", Shapes.Circle, new Color(1f, 1f, 1f, 0.8f), new Vector2(-0.06f, -0.02f), Vector2.one * 0.07f, 23);
+
+            // Current-level icon: crossed swords on a blood-red badge = "your next fight is here".
+            fightBadge = new GameObject("CurrentLevelIcon").transform;
+            fightBadge.SetParent(transform, false);
+            fightBadge.localScale = Vector3.one * 1.4f;
+            Shapes.Add(fightBadge, "Edge", Shapes.Circle, CartoonUI.Ink, Vector2.zero, Vector2.one * 0.62f, 20);
+            var fill = Shapes.Add(fightBadge, "Fill", Shapes.Circle, new Color(0.55f, 0.06f, 0.05f), Vector2.zero, Vector2.one * 0.52f, 21);
+            fill.gameObject.AddComponent<Glow>().Init(new Color(0.55f, 0.06f, 0.05f), new Color(0.85f, 0.22f, 0.06f), 0.8f);
+            foreach (float a in new[] { 45f, -45f })
+            {
+                var sword = new GameObject("Sword").transform;
+                sword.SetParent(fightBadge, false);
+                sword.localRotation = Quaternion.Euler(0, 0, a);
+                Shapes.Add(sword, "Blade", Shapes.Square, new Color(0.88f, 0.88f, 0.9f), new Vector2(0, 0.04f), new Vector2(0.06f, 0.38f), 22);
+                Shapes.Add(sword, "Tip", Shapes.Triangle, new Color(0.88f, 0.88f, 0.9f), new Vector2(0, 0.26f), new Vector2(0.06f, 0.08f), 22);
+                Shapes.Add(sword, "Guard", Shapes.Square, CartoonUI.Ink, new Vector2(0, -0.15f), new Vector2(0.16f, 0.04f), 23);
+                Shapes.Add(sword, "Grip", Shapes.Square, new Color(0.35f, 0.18f, 0.08f), new Vector2(0, -0.21f), new Vector2(0.05f, 0.1f), 23);
+            }
         }
 
         // ---------- update ----------
@@ -349,6 +412,12 @@ namespace InklineSiege.World
                 if (n.punch > 0f) { s += Mathf.Sin(n.punch * Mathf.PI) * 0.35f; n.punch -= dt * 1.6f; }
                 n.root.localScale = Vector3.one * (s * NodeSize);
             }
+            if (fightBadge != null)
+            {
+                var cur = nodes[Mathf.Clamp(Unlocked, 1, 5) - 1];
+                fightBadge.gameObject.SetActive(!Busy || cur.level != arriveLevel);   // pops in when the hero arrives
+                fightBadge.localPosition = cur.root.localPosition + new Vector3(0, 1.25f + 0.08f * Mathf.Sin(Time.time * 2.5f), 0);
+            }
         }
 
         bool Busy => walkT > -10f && walkT < 1f;
@@ -375,7 +444,7 @@ namespace InklineSiege.World
             heroRoot.localPosition = new Vector3(p.x, p.y - 0.18f + hop, 0);
             float dir = walking ? Mathf.Sign(tan.x == 0 ? 1 : tan.x) * Mathf.Sign(walkEnd - walkStart) : 1f;
             heroRoot.localScale = new Vector3(dir * HeroScale, HeroScale, 1);
-            if (marker != null) marker.localPosition = heroRoot.localPosition + new Vector3(0, 1.05f + 0.12f * Mathf.Abs(Mathf.Sin(Time.time * 3f)), 0);
+            if (marker != null) marker.localPosition = heroRoot.localPosition + new Vector3(0, 1.2f + 0.12f * Mathf.Abs(Mathf.Sin(Time.time * 3f)), 0);
             if (rig == null) return;
             if (walking) rig.PoseWalk(dt, 90f); else rig.PoseIdle();
         }
