@@ -20,6 +20,7 @@ namespace InklineSiege.Battle
         public static string Status = "";
 
         float minutes;
+        bool fromExisting;   // continue from the saved Bot_Level1..5 instead of starting from scratch
         float startReal;
         int matches;
         System.Random rng;
@@ -27,13 +28,14 @@ namespace InklineSiege.Battle
         readonly StringBuilder report = new StringBuilder();
         string progressPath;
 
-        public static void Begin(float minutes, int seed = 12345)
+        public static void Begin(float minutes, int seed = 12345, bool fromExisting = false)
         {
             if (Running) return;
             var go = new GameObject("BotTrainer");
             DontDestroyOnLoad(go);
             var t = go.AddComponent<BotTrainer>();
             t.minutes = minutes;
+            t.fromExisting = fromExisting;
             t.rng = new System.Random(seed);
             t.StartCoroutine(t.Main());
         }
@@ -52,7 +54,9 @@ namespace InklineSiege.Battle
             report.AppendLine($"Started {DateTime.Now:yyyy-MM-dd HH:mm}, budget {minutes:0} minutes. Bots fight each other at full speed with nothing drawn.").AppendLine();
 
             // ---------- Phase 1: evolve a champion ----------
-            var seed = SeedBot("Seed");
+            var old = fromExisting ? LoadExisting() : null;
+            if (old != null) report.AppendLine("**Continued training:** started from the saved Levels 1-5; the old Level 5 is the starting champion.").AppendLine();
+            var seed = old != null ? old[4] : SeedBot("Seed");
             var champion = seed;
             var history = new List<BotProfile> { seed };
             float evolveUntil = minutes * 0.6f;
@@ -61,7 +65,8 @@ namespace InklineSiege.Battle
             while (Elapsed < evolveUntil)
             {
                 round++;
-                float strength = Mathf.Lerp(1f, 0.4f, Elapsed / evolveUntil);
+                float strength = old != null ? Mathf.Lerp(0.6f, 0.25f, Elapsed / evolveUntil)   // fine-tuning a trained bot
+                                             : Mathf.Lerp(1f, 0.4f, Elapsed / evolveUntil);
                 var challenger = champion.Mutate($"Gen{round}", strength, rng, units);
                 float score = 0f;
                 ArenaResult r = default;
@@ -86,6 +91,17 @@ namespace InklineSiege.Battle
                 history.Count >= 4 ? history[2 * history.Count / 3] : Handicap(champion, "Champion (careless)", 0.15f, 0.5f),
                 champion,
             };
+            if (old != null)
+            {
+                // Keep the ladder easy at the bottom (old Level 1 and 3), the old best, and the new champions.
+                candidates = new List<BotProfile>
+                {
+                    old[0], old[2], old[4],
+                    history.Count >= 3 ? history[history.Count / 2] : old[3],
+                    champion,
+                };
+                if (champion == old[4]) candidates[4] = old[1];   // no improvement: just re-rank the old five
+            }
             candidates = candidates.Distinct().ToList();
             while (candidates.Count < 5) candidates.Insert(2, Handicap(champion, "Champion (weak " + candidates.Count + ")", 0.4f, 1.5f));
 
@@ -217,6 +233,23 @@ namespace InklineSiege.Battle
             b.inkFloatLimit = 1f; b.sendWholeBlock = false; b.inkWellPriority = 0.1f; b.maxInkWell = 1;
             b.panicBuy = false; b.useTower = false;
             return b;
+        }
+
+        /// The saved Bot_Level1..5, copied and renamed "Old L1 Doodler" etc. Null if any is missing.
+        static List<BotProfile> LoadExisting()
+        {
+#if UNITY_EDITOR
+            var list = new List<BotProfile>();
+            for (int i = 1; i <= 5; i++)
+            {
+                var b = UnityEditor.AssetDatabase.LoadAssetAtPath<BotProfile>($"Assets/GameData/Bots/Bot_Level{i}.asset");
+                if (b == null) return null;
+                list.Add(b.Clone($"Old L{i} {b.displayName}"));
+            }
+            return list;
+#else
+            return null;
+#endif
         }
 
         static BotProfile Handicap(BotProfile from, string n, float extraMistakes, float extraThink)

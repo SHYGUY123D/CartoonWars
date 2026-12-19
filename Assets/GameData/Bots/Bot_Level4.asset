@@ -14,57 +14,50 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::InklineSiege.Battle.BotProfile
   displayName: Pen Master
   level: 4
-  notes: Trained 2026-12-18. Came from 'Gen22'. Tournament win rate 75 % over 20 games.
+  notes: Trained 2026-12-18. Came from 'Gen10'. Tournament win rate 75 % over 32 games.
   blocks:
-  - name: 2 Club Guy + 1 Door Guy
-    weight: 0.7497061
+  - name: 2 Club Guy + 2 Door Guy
+    weight: 0.63831395
     troops:
     - unit: {fileID: 11400000, guid: b4c817c113481428999aa8d18c02c41b, type: 2}
       count: 2
     - unit: {fileID: 11400000, guid: b5e048e10096b42778329cab7fd37dd3, type: 2}
-      count: 1
-  - name: 1 Door Guy + 3 Stick Runner
-    weight: 2.1642087
+      count: 2
+  - name: 2 Door Guy + 3 Stick Runner + 1 Rusty Swordsman
+    weight: 2.87562
     troops:
     - unit: {fileID: 11400000, guid: b5e048e10096b42778329cab7fd37dd3, type: 2}
-      count: 1
+      count: 2
     - unit: {fileID: 11400000, guid: 1ecb8470c20f94fa792544853e08884e, type: 2}
       count: 3
+    - unit: {fileID: 11400000, guid: 1576722876eee417298c5e1643cc91b4, type: 2}
+      count: 1
   - name: 1 Pitchfork Farmer
-    weight: 1.5548044
+    weight: 1.3508546
     troops:
     - unit: {fileID: 11400000, guid: bdafcfed1d41c47e58c036e937c98ee4, type: 2}
       count: 1
   - name: 2 Door Guy + 1 Slingshot Kid
-    weight: 1.8332965
+    weight: 1.460232
     troops:
     - unit: {fileID: 11400000, guid: b5e048e10096b42778329cab7fd37dd3, type: 2}
       count: 2
     - unit: {fileID: 11400000, guid: ae0ecb8c0e48c49548f76ad7bbeb02e3, type: 2}
       count: 1
   - name: 4 Stick Runner
-    weight: 0.58933693
+    weight: 1.52456
     troops:
     - unit: {fileID: 11400000, guid: 1ecb8470c20f94fa792544853e08884e, type: 2}
       count: 4
-  - name: 4 Slingshot Kid + 2 Rusty Swordsman
-    weight: 0.7471258
-    troops:
-    - unit: {fileID: 11400000, guid: ae0ecb8c0e48c49548f76ad7bbeb02e3, type: 2}
-      count: 1
-    - unit: {fileID: 11400000, guid: ae0ecb8c0e48c49548f76ad7bbeb02e3, type: 2}
-      count: 3
-    - unit: {fileID: 11400000, guid: 1576722876eee417298c5e1643cc91b4, type: 2}
-      count: 2
-  thinkInterval: 0.5292739
-  mistakeChance: 0.12938337
-  counterSkill: 1.4872702
-  inkFloatLimit: 0.44413045
+  thinkInterval: 0.25910163
+  mistakeChance: 0.053007867
+  counterSkill: 1.7837579
+  inkFloatLimit: 0.25676438
   sendWholeBlock: 0
-  inkWellPriority: 0.38700107
-  maxInkWell: 3
-  threatZone: 0.42005923
+  inkWellPriority: 0.19763413
+  maxInkWell: 2
+  threatZone: 0.2837513
   panicBuy: 1
   useTower: 1
-  towerSkill: 0.28705904
+  towerSkill: 0.53282404
   towerMinTargets: 2

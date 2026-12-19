@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::InklineSiege.Battle.BotProfile
   displayName: Doodler
   level: 1
-  notes: Trained 2026-12-18. Came from 'Weak (hand-made)'. Tournament win rate 0 % over 20 games.
+  notes: Trained 2026-12-18. Came from 'Old L1 Doodler'. Tournament win rate 6 % over 32 games.
   blocks:
   - name: 3 Club Guy
     weight: 1

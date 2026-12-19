@@ -102,7 +102,11 @@ uses the design doc's own original name, Inkline Siege.
   (no -quit). ~5.5 matches per minute. Writes `Docs/Bot Training Report.md`, progress in `BotTraining/` (gitignored).
 - First 20-minute run: 110 matches, clean ladder Weak < Seed < Gen7 < Gen22 < Gen28 (win rates 0/25/53/75/98%).
   Learned: spend early (must-spend at ~45%), Door Guy walls with Runners/Pitchforks, fast thinking.
-- Next idea: "train longer" from the current Level 5 (seed from an existing profile), and train against ghosts from game logs.
+- **Continue training:** add `-continue` to the command: starts from the saved Bot_Level1..5 (old L5 = starting champion,
+  smaller mutations) and keeps old L1/L3 in the ranking so Level 1 stays easy.
+- Second run (30 min, continued, 188 matches): new L1-L5 = old L1 / old L3 / old L5 / Gen10 / Gen8 (6/25/69/75/75%).
+  Top bots mostly hit the 5-minute limit vs each other (Door Guy walls stall). Gap between L2 and L3 is big.
+- Next idea: train against ghosts from Andrew's game logs.
 
 ## Main menu + cartoon UI (2026-12-18)
 - Scenes in build order: `MainMenu` (first), `Battle`, `CharacterViewer`. Made by `Editor/MainMenuSetup.cs`.

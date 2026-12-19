@@ -14,6 +14,7 @@ namespace InklineSiege.EditorTools
     {
         const string Key = "InklineSiege.TrainMinutes";
         const string Started = "InklineSiege.TrainStarted";
+        const string Continue = "InklineSiege.TrainContinue";
 
         static BotTrainingCLI()
         {
@@ -27,7 +28,9 @@ namespace InklineSiege.EditorTools
             var args = Environment.GetCommandLineArgs();
             for (int i = 0; i < args.Length - 1; i++)
                 if (args[i] == "-trainMinutes") float.TryParse(args[i + 1], out minutes);
-            Debug.Log($"[BotTrainingCLI] Training for {minutes} minutes (headless).");
+            bool cont = Array.IndexOf(args, "-continue") >= 0;   // start from the saved Level 1-5 bots
+            SessionState.SetBool(Continue, cont);
+            Debug.Log($"[BotTrainingCLI] Training for {minutes} minutes (headless){(Array.IndexOf(args, "-continue") >= 0 ? ", continuing from saved bots" : "")}.");
             SessionState.SetFloat(Key, minutes);
             EditorSceneManager.OpenScene("Assets/Scenes/Battle.unity");
             EditorApplication.EnterPlaymode();
@@ -43,7 +46,9 @@ namespace InklineSiege.EditorTools
             if (m <= 0f) return;
             SessionState.EraseFloat(Key);
             SessionState.SetBool(Started, true);
-            BotTrainer.Begin(m, Environment.TickCount);
+            bool cont = SessionState.GetBool(Continue, false);
+            SessionState.EraseBool(Continue);
+            BotTrainer.Begin(m, Environment.TickCount, cont);
         }
 
         static void Watch()

@@ -14,55 +14,60 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::InklineSiege.Battle.BotProfile
   displayName: Scribbler
   level: 2
-  notes: Trained 2026-12-18. Came from 'Seed'. Tournament win rate 25 % over 20 games.
+  notes: Trained 2026-12-18. Came from 'Old L3 Inker'. Tournament win rate 25 % over 32 games.
   blocks:
   - name: 3 Club Guy
-    weight: 1
+    weight: 0.96125394
     troops:
     - unit: {fileID: 11400000, guid: b4c817c113481428999aa8d18c02c41b, type: 2}
       count: 3
-  - name: 2 Rusty Swordsman
-    weight: 1
+  - name: 1 Door Guy
+    weight: 1.6289511
     troops:
-    - unit: {fileID: 11400000, guid: 1576722876eee417298c5e1643cc91b4, type: 2}
-      count: 2
-  - name: 2 Club Guy + 1 Slingshot Kid
-    weight: 1
+    - unit: {fileID: 11400000, guid: b5e048e10096b42778329cab7fd37dd3, type: 2}
+      count: 1
+  - name: 1 Club Guy + 1 Pitchfork Farmer
+    weight: 1.9742503
     troops:
     - unit: {fileID: 11400000, guid: b4c817c113481428999aa8d18c02c41b, type: 2}
+      count: 1
+    - unit: {fileID: 11400000, guid: bdafcfed1d41c47e58c036e937c98ee4, type: 2}
+      count: 1
+  - name: 2 Door Guy + 1 Slingshot Kid
+    weight: 1.8677789
+    troops:
+    - unit: {fileID: 11400000, guid: b5e048e10096b42778329cab7fd37dd3, type: 2}
       count: 2
     - unit: {fileID: 11400000, guid: ae0ecb8c0e48c49548f76ad7bbeb02e3, type: 2}
       count: 1
-  - name: 1 Door Guy + 2 Pitchfork Farmer
-    weight: 1
-    troops:
-    - unit: {fileID: 11400000, guid: b5e048e10096b42778329cab7fd37dd3, type: 2}
-      count: 1
-    - unit: {fileID: 11400000, guid: bdafcfed1d41c47e58c036e937c98ee4, type: 2}
-      count: 2
-  - name: 4 Stick Runner
-    weight: 0.7
+  - name: 5 Stick Runner
+    weight: 0.81675166
     troops:
     - unit: {fileID: 11400000, guid: 1ecb8470c20f94fa792544853e08884e, type: 2}
-      count: 4
-  - name: 1 Door Guy + 1 Slingshot Kid + 1 Rusty Swordsman
-    weight: 0.7
+      count: 5
+  - name: 2 Slingshot Kid + 1 Rusty Swordsman
+    weight: 0.05
     troops:
-    - unit: {fileID: 11400000, guid: b5e048e10096b42778329cab7fd37dd3, type: 2}
+    - unit: {fileID: 11400000, guid: ae0ecb8c0e48c49548f76ad7bbeb02e3, type: 2}
       count: 1
     - unit: {fileID: 11400000, guid: ae0ecb8c0e48c49548f76ad7bbeb02e3, type: 2}
       count: 1
     - unit: {fileID: 11400000, guid: 1576722876eee417298c5e1643cc91b4, type: 2}
       count: 1
-  thinkInterval: 0.8
-  mistakeChance: 0.05
-  counterSkill: 1
-  inkFloatLimit: 0.7
-  sendWholeBlock: 1
-  inkWellPriority: 0.6
+  - name: 1 Stick Runner
+    weight: 0.5211299
+    troops:
+    - unit: {fileID: 11400000, guid: 1ecb8470c20f94fa792544853e08884e, type: 2}
+      count: 1
+  thinkInterval: 0.832184
+  mistakeChance: 0.18766716
+  counterSkill: 1.05527
+  inkFloatLimit: 0.6580437
+  sendWholeBlock: 0
+  inkWellPriority: 0.34896654
   maxInkWell: 3
-  threatZone: 0.35
+  threatZone: 0.52644795
   panicBuy: 1
   useTower: 1
-  towerSkill: 0.7
+  towerSkill: 0.32786056
   towerMinTargets: 2
