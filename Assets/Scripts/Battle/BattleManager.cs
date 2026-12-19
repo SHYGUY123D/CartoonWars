@@ -140,10 +140,8 @@ namespace InklineSiege.Battle
                 gameObject.AddComponent<WaveSpawner>().Init(stage);
                 return;
             }
-            EnemyLauncher = new GameObject("EnemyQuillLauncher").AddComponent<QuillLauncher>();
-            EnemyLauncher.castle = EnemyCastle;
-            EnemyLauncher.playerControlled = false;
-            new GameObject("Bot (enemy)").AddComponent<BotPlayer>().Init(this, Team.Smudge, opponent, EnemyLauncher);
+            // Andrew: the enemy has no tower any more (EnemyLauncher stays null; the bot plays without one).
+            new GameObject("Bot (enemy)").AddComponent<BotPlayer>().Init(this, Team.Smudge, opponent, null);
             if (BotArena.Active)
             {
                 Launcher.playerControlled = false;
@@ -156,14 +154,12 @@ namespace InklineSiege.Battle
         void BuildLane()
         {
             var lane = new GameObject("Lane").transform;
-            // Notebook paper: faint blue lines, plus a black ground line.
-            for (int i = 0; i < 9; i++)
-                Shapes.Add(lane, "PaperLine", Shapes.Square, new Color(0.55f, 0.7f, 0.9f, 0.35f),
-                           new Vector2(laneLength / 2f, groundY + 0.9f + i * 0.9f), new Vector2(laneLength + 40f, 0.03f), -10);
-            Shapes.Add(lane, "Ground", Shapes.Square, new Color(0.1f, 0.1f, 0.1f), new Vector2(laneLength / 2f, groundY - 0.03f),
-                       new Vector2(laneLength + 40f, 0.06f), -5);
-            Shapes.Add(lane, "Dirt", Shapes.Square, new Color(0.85f, 0.82f, 0.74f), new Vector2(laneLength / 2f, groundY - 2.5f),
-                       new Vector2(laneLength + 40f, 5f), -6);
+            // World 1 = Hell: red sky, volcanoes, lava ground, fires, embers. (Skipped in bot training: nothing is drawn.)
+            if (!BotArena.Active)
+            {
+                World.HellTheme.BuildBattle(lane, 0f, laneLength, groundY);
+                if (Camera.main != null) Camera.main.backgroundColor = World.HellTheme.SkyTop;
+            }
 
             PlayerCastle = MakeCastle("PlayerCastle", Team.Ink, 1.5f, settings.playerCastleHp);
             EnemyCastle = MakeCastle("EnemyCastle", Team.Smudge, laneLength - 1.5f, settings.enemyCastleHp);
@@ -284,7 +280,7 @@ namespace InklineSiege.Battle
             Log.Finish(result == Result.Won);
             if (result == Result.Won && Opponent != null)
             {
-                if (Opponent.level >= 5) unlockMessage = "You beat the hardest bot!";
+                if (Opponent.level >= 5) unlockMessage = "You conquered World 1: Hell!";
                 else if (Opponent.level >= UnlockedLevel) { UnlockedLevel = Opponent.level + 1; unlockMessage = $"Level {UnlockedLevel} unlocked!"; }
             }
             fast = false;
@@ -335,7 +331,7 @@ namespace InklineSiege.Battle
             {
                 label = CartoonUI.Text(30, CartoonUI.Ink, TextAnchor.UpperLeft, false);
                 small = new GUIStyle(GUI.skin.label) { fontSize = 20 };
-                small.normal.textColor = new Color(0.15f, 0.15f, 0.15f);
+                small.normal.textColor = new Color(1f, 0.9f, 0.75f);   // light: on the dark hell sky
                 debugStyle = new GUIStyle(GUI.skin.box) { fontSize = 13, alignment = TextAnchor.UpperLeft, wordWrap = false };
                 debugStyle.normal.textColor = Color.white;
             }
@@ -352,15 +348,16 @@ namespace InklineSiege.Battle
             FloatingText.Draw(Camera.main, s);
 
             // Top: castle health, Ink, army, time, minimap, menu.
-            GUI.Label(new Rect(20, 10, 700, 40), $"Your castle  {Mathf.CeilToInt(PlayerCastle.hp)} / {PlayerCastle.maxHp}", label);
-            GUI.Label(new Rect(W - 720, 10, 700, 40), $"Enemy castle  {Mathf.CeilToInt(EnemyCastle.hp)} / {EnemyCastle.maxHp}",
-                      CartoonUI.Text(30, CartoonUI.Ink, TextAnchor.UpperRight, false));
-            GUI.Label(new Rect(W - 820, 52, 800, 36), Opponent != null ? $"Bot: Level {Opponent.level} {Opponent.displayName}   (ink {EnemyEco.ink:0})" : "Classic waves",
-                      new GUIStyle(small) { alignment = TextAnchor.UpperRight });
-            GUI.Label(new Rect(20, 50, 900, 40), $"Ink  {Mathf.FloorToInt(ink)} / {InkCap}   (+{InkRate}/s)     Army  {population} / {settings.popCap}", label);
-            GUI.Label(new Rect(20, 90, 1400, 30), $"{Mathf.FloorToInt(BattleTime / 60)}:{Mathf.FloorToInt(BattleTime % 60):00}  ·  Up/Down = aim tower, hold Space or FIRE = shoot  ·  Shift+number = send for ENEMY  ·  F1 = debug info", small);
+            // (Outlined light text: the hell sky behind it is dark.)
+            CartoonUI.Outlined(new Rect(20, 8, 700, 44), $"Your castle  {Mathf.CeilToInt(PlayerCastle.hp)} / {PlayerCastle.maxHp}", 30, CartoonUI.Paper, TextAnchor.UpperLeft);
+            CartoonUI.Outlined(new Rect(W - 720, 8, 700, 44), $"Enemy castle  {Mathf.CeilToInt(EnemyCastle.hp)} / {EnemyCastle.maxHp}", 30, CartoonUI.Paper, TextAnchor.UpperRight);
+            CartoonUI.Outlined(new Rect(W - 820, 52, 800, 36), Opponent != null ? $"World 1 · Level {Opponent.level} {Opponent.displayName}   (ink {EnemyEco.ink:0})" : "Classic waves",
+                               20, CartoonUI.Yellow, TextAnchor.UpperRight);
+            CartoonUI.Outlined(new Rect(20, 50, 900, 44), $"Ink  {Mathf.FloorToInt(ink)} / {InkCap}   (+{InkRate}/s)     Army  {population} / {settings.popCap}", 30, CartoonUI.Paper, TextAnchor.UpperLeft);
+            GUI.Label(new Rect(20, 92, 1400, 30), $"{Mathf.FloorToInt(BattleTime / 60)}:{Mathf.FloorToInt(BattleTime % 60):00}  ·  Up/Down = aim tower, hold Space or FIRE = shoot  ·  Shift+number = send for ENEMY  ·  F1 = debug info", small);
             DrawMinimap(new Rect(W / 2 - 300, 16, 600, 26));
-            if (!IsOver && CartoonUI.Button(new Rect(W / 2 + 320, 8, 120, 50), "Menu", CartoonUI.Grey, 22)) GoToMenu();
+            if (!IsOver && CartoonUI.Button(new Rect(W / 2 + 320, 8, 120, 50), Opponent != null ? "Map" : "Menu", CartoonUI.Grey, 22))
+            { if (Opponent != null) GoToMap(0, 0); else GoToMenu(); }
 
             // Bottom: a paper strip with the spawn buttons.
             CartoonUI.Panel(new Rect(-30, H - BarHeight, W + 60, BarHeight + 40));
@@ -414,6 +411,7 @@ namespace InklineSiege.Battle
             var text = CartoonUI.Text(28, CartoonUI.Ink);
             GUI.Label(new Rect(panel.x, panel.y + 160, panel.width, 40), $"Time {Mathf.FloorToInt(BattleTime / 60)}:{Mathf.FloorToInt(BattleTime % 60):00}", text);
             var line = new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontSize = 22 };
+            line.normal.textColor = new Color(0.15f, 0.15f, 0.15f);   // dark: on the paper panel
             for (int i = 0; i < Log.Highlights.Count; i++)
                 GUI.Label(new Rect(panel.x, panel.y + 210 + i * 34, panel.width, 34), Log.Highlights[i], line);
             if (Log.SavedPath != null)
@@ -426,9 +424,16 @@ namespace InklineSiege.Battle
             var next = won && Opponent != null ? NextLevel() : null;
             if (next != null)
             {
-                if (CartoonUI.Button(new Rect(W / 2 - 390, y, 250, 110), $"Next level\n<size=20>Level {next.level}</size>", CartoonUI.Yellow, 32)) Restart(next);
+                // Walk to the next level on the World 1 map.
+                if (CartoonUI.Button(new Rect(W / 2 - 390, y, 250, 110), $"Next level >\n<size=20>to Level {next.level} on the map</size>", CartoonUI.Yellow, 30))
+                    GoToMap(Opponent.level, next.level);
                 if (CartoonUI.Button(new Rect(W / 2 - 125, y, 250, 110), "Play again", CartoonUI.Green, 32)) Restart(Opponent);
-                if (CartoonUI.Button(new Rect(W / 2 + 140, y, 250, 110), "Main menu", CartoonUI.Blue, 32)) GoToMenu();
+                if (CartoonUI.Button(new Rect(W / 2 + 140, y, 250, 110), "World map", CartoonUI.Blue, 32)) GoToMap(0, 0);
+            }
+            else if (Opponent != null)
+            {
+                if (CartoonUI.Button(new Rect(W / 2 - 300, y, 280, 110), "Play again", CartoonUI.Green, 34)) Restart(Opponent);
+                if (CartoonUI.Button(new Rect(W / 2 + 20, y, 280, 110), "World map", CartoonUI.Blue, 34)) GoToMap(0, 0);
             }
             else
             {
@@ -450,6 +455,17 @@ namespace InklineSiege.Battle
             PendingStart = true;
             PendingOpponent = opponent;
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        }
+
+        /// Back to the World 1 map. from/to > 0 = walk the hero from level `from` to level `to` when it opens.
+        void GoToMap(int from, int to)
+        {
+            PendingStart = false;
+            Time.timeScale = 1f;
+            World.WorldMap.WalkFrom = from;
+            World.WorldMap.WalkTo = to;
+            if (Application.CanStreamedLevelBeLoaded("WorldMap")) SceneManager.LoadScene("WorldMap");
+            else GoToMenu();
         }
 
         void GoToMenu()

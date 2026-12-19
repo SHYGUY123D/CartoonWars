@@ -85,12 +85,17 @@ namespace InklineSiege.Tools
             GUI.Label(new Rect(0, 210, W, 50), subtitle, CartoonUI.Text(32, CartoonUI.Ink));
 
             float x = W / 2 - 260, y = 290, w = 520, h = 92, gap = 106;
-            if (CartoonUI.Button(new Rect(x, y, w, h), "Play", CartoonUI.Green, 52)) screen = Screen.Levels;
+            if (CartoonUI.Button(new Rect(x, y, w, h), "Play", CartoonUI.Green, 52))
+            {
+                // World 1 map (falls back to the old level list if the map scene isn't in the build).
+                if (Application.CanStreamedLevelBeLoaded("WorldMap")) SceneManager.LoadScene("WorldMap");
+                else screen = Screen.Levels;
+            }
             if (CartoonUI.Button(new Rect(x, y + gap, w, h), "Character Workshop", CartoonUI.Blue, 36)) SceneManager.LoadScene("CharacterViewer");
             CartoonUI.Button(new Rect(x, y + gap * 2, w, h), "Multiplayer\n<size=20>coming soon</size>", CartoonUI.Purple, 36, false);
             if (CartoonUI.Button(new Rect(x, y + gap * 3, w, h), "How to Play", CartoonUI.Yellow, 36)) screen = Screen.HowTo;
             if (CartoonUI.Button(new Rect(x, y + gap * 4, w, h), "Quit", CartoonUI.Red, 36)) Quit();
-            GUI.Label(new Rect(0, 1010, W - 30, 40), $"Levels unlocked: {BattleManager.UnlockedLevel} / 5",
+            GUI.Label(new Rect(0, 1010, W - 30, 40), $"World 1: Hell  ·  levels unlocked {BattleManager.UnlockedLevel} / 5",
                       CartoonUI.Text(24, CartoonUI.Ink, TextAnchor.MiddleRight));
         }
 
@@ -106,9 +111,9 @@ namespace InklineSiege.Tools
                 "<b>Use your ink!</b> Ink fills up over time. Spend it - ink sitting at the max is wasted.\n\n" +
                 "<b>1 - 6</b>  send units: Club Guy, Rusty Swordsman, Slingshot Kid, Pitchfork Farmer, Door Guy, Stick Runner.\n\n" +
                 "<b>U</b>  upgrade your Ink Well (more ink, faster).\n\n" +
-                "<b>T</b>  turn your tower on or off. It starts OFF. Drag the mouse to aim it. It only recharges while OFF.\n\n" +
+                "<b>Up / Down</b>  aim your tower farther or closer.  <b>Hold Space</b> (or the big FIRE button) to throw spears. Ammo refills while you're not firing.\n\n" +
                 "<b>Arrows / A-D</b>  look along the lane.   <b>F1</b>  debug info and hitboxes.\n\n" +
-                "Units earn XP for the damage they deal and level up. Door Guys block pebbles. Beat a bot level to unlock the next.", t);
+                "Units earn XP for the damage they deal and level up. Door Guys block pebbles. World 1 is Hell: beat each level on the map to open the next.", t);
             if (CartoonUI.Button(new Rect(W / 2 - 150, panel.yMax - 130, 300, 90), "< Back", CartoonUI.Yellow, 36)) screen = Screen.Main;
         }
 

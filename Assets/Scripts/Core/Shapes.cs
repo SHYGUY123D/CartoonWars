@@ -6,10 +6,30 @@ namespace InklineSiege.Core
     /// Both sprites are 1 x 1 Unity unit with the pivot in the center.
     public static class Shapes
     {
-        static Sprite square, circle;
+        static Sprite square, circle, triangle;
 
         public static Sprite Square => square != null ? square : (square = Make(false));
         public static Sprite Circle => circle != null ? circle : (circle = Make(true));
+        /// A triangle pointing up (apex at the top), 1 x 1 unit, pivot in the center. For flames, spikes, horns, mountains.
+        public static Sprite Triangle => triangle != null ? triangle : (triangle = MakeTriangle());
+
+        static Sprite MakeTriangle()
+        {
+            const int n = 64;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float fy = (y + 0.5f) / n;                 // 0 bottom .. 1 top
+                    float half = (1f - fy) * 0.5f * n;         // half width of the triangle at this row
+                    float d = half - Mathf.Abs(x + 0.5f - n / 2f);
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(d) * 255));
+                }
+            tex.SetPixels32(px);
+            tex.Apply();
+            return Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), n);
+        }
 
         static Sprite Make(bool round)
         {

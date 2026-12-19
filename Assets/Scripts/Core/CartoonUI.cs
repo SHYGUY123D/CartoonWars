@@ -118,15 +118,18 @@ namespace InklineSiege.Core
         }
 
         /// Big title with a thick ink outline.
-        public static void Title(Rect r, string text, int size, Color fill)
+        public static void Title(Rect r, string text, int size, Color fill) => Outlined(r, text, size, fill, TextAnchor.MiddleCenter);
+
+        /// Text with a thick ink outline, any alignment (readable on any background).
+        public static void Outlined(Rect r, string text, int size, Color fill, TextAnchor anchor)
         {
-            var outline = Text(size, Ink);
+            var outline = Text(size, Ink, anchor, false);
             int o = Mathf.Max(2, size / 14);
             for (int dx = -1; dx <= 1; dx++)
                 for (int dy = -1; dy <= 1; dy++)
                     if (dx != 0 || dy != 0) GUI.Label(new Rect(r.x + dx * o, r.y + dy * o, r.width, r.height), text, outline);
             GUI.Label(new Rect(r.x + o * 0.6f, r.y + o * 1.6f, r.width, r.height), text, outline);   // deeper shadow
-            GUI.Label(r, text, Text(size, fill));
+            GUI.Label(r, text, Text(size, fill, anchor, false));
         }
 
         /// Up / down arrow text: the triangle if the cartoon font has it, otherwise a word.

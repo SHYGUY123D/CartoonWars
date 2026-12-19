@@ -186,7 +186,7 @@ namespace InklineSiege.Battle
         {
             var bm = BattleManager.Instance;
             Vector2 p = transform.position;
-            Color c = live ? new Color(0.1f, 0.1f, 0.1f, 0.75f) : new Color(0.45f, 0.45f, 0.45f, 0.35f);
+            Color c = live ? new Color(1f, 0.92f, 0.6f, 0.9f) : new Color(1f, 0.95f, 0.85f, 0.45f);   // light dots: the hell sky is dark
             bool done = false;
             for (int i = 0; i < dots.Count; i++)
             {

@@ -127,6 +127,18 @@ uses the design doc's own original name, Inkline Siege.
   Door Guy's shield cuts front hits further on top.
 - Testing tip: when Unity isn't the front window, set `Application.runInBackground = true` from execute_code (runtime only).
 
+## World 1: Hell + world map (2026-12-18, Andrew's request)
+- Scene order: MainMenu -> **WorldMap** -> Battle (+ CharacterViewer). `Editor/WorldMapSetup.cs` makes the WorldMap scene.
+- `World/WorldMap.cs`: Candy-Land-style board (winding path of bright tiles over scorched ground, lava river, volcanoes).
+  5 level icons: skull (L1), flame (L2), devil's pitchfork (L3), volcano (L4), demon castle (L5). Locked = grey + padlock,
+  beaten = green check. Hero stick figure + yellow "you are here" arrow. After a win, "Next level >" sends
+  `WorldMap.WalkFrom/WalkTo` and the hero hops along the path to the next icon ("Level N: name!" banner). Click an icon or Play.
+- `World/HellTheme.cs`: hell backdrop for battles (sky gradient, parallax volcanoes + spires, lava haze, basalt ground with
+  glowing cracks, flickering fires, embers). Flicker/drift only - nothing shakes. Skipped during bot training.
+- Enemy base = demon fortress (horns, spikes, glowing eyes, fanged lava gate, torches) - `Castle.BuildHellFortress`.
+- **The enemy has no tower** (Andrew). BotPlayer gets null; bots were trained with towers, so retraining would fit better.
+- `Shapes.Triangle` added. HUD top text is outlined (light on the dark sky); tower aim dots are light.
+
 ## Tools note
 - Asset Manager package (`com.unity.asset-manager-for-unity`) — `uam/` folder is its tracking data: commit it.
 - If the "MCP for Unity" setup window pops up: close it with the X. Never click Configure.
