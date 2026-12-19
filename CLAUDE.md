@@ -104,6 +104,15 @@ uses the design doc's own original name, Inkline Siege.
   Learned: spend early (must-spend at ~45%), Door Guy walls with Runners/Pitchforks, fast thinking.
 - Next idea: "train longer" from the current Level 5 (seed from an existing profile), and train against ghosts from game logs.
 
+## Main menu + cartoon UI (2026-12-18)
+- Scenes in build order: `MainMenu` (first), `Battle`, `CharacterViewer`. Made by `Editor/MainMenuSetup.cs`.
+- `Tools/MainMenu.cs`: Play (level select) / Character Workshop / Multiplayer (coming soon) / How to Play / Quit,
+  with stick figures marching along the bottom. Title text = MainMenu `gameTitle` field (Inspector).
+- `Core/CartoonUI.cs`: all buttons/panels (rounded, ink outline, shadow, slight tilt, hover lift, press squish),
+  font Luckiest Guy (`Resources/UI`, Apache 2.0). Colors go through `CartoonUI.Fix` (project is Linear color space).
+- `Battle/LevelSelect.cs`: the "Choose your opponent" panel, shared by the menu and the battle.
+- Battle HUD + win/lose panel (Next level / Play again / Main menu) and Character Viewer use CartoonUI. Tower starts OFF.
+
 ## Tools note
 - Asset Manager package (`com.unity.asset-manager-for-unity`) — `uam/` folder is its tracking data: commit it.
 - If the "MCP for Unity" setup window pops up: close it with the X. Never click Configure.

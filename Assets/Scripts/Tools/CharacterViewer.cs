@@ -160,39 +160,41 @@ namespace InklineSiege.Tools
             float s = Screen.height / 720f;
             GUI.matrix = Matrix4x4.Scale(new Vector3(s, s, 1));
             float w = Screen.width / s;
-            var big = new GUIStyle(GUI.skin.button) { fontSize = 15 };
-            var label = new GUIStyle(GUI.skin.label) { fontSize = 15, alignment = TextAnchor.MiddleCenter };
-            label.normal.textColor = Color.black;
+            var label = CartoonUI.Text(15, CartoonUI.Ink);
 
-            float x = 10, y = 10;
+            float x = 10, y = 10, h = 38;
             foreach (Anim a in System.Enum.GetValues(typeof(Anim)))
             {
-                if (Toggle(new Rect(x, y, 80, 32), anim == a, a.ToString(), big) && anim != a) { anim = a; clock = 0; }
-                x += 84;
+                if (Toggle(new Rect(x, y, 84, h), anim == a, a.ToString()) && anim != a) { anim = a; clock = 0; }
+                x += 90;
             }
             x += 16;
             foreach (var sp in new[] { 1f, 0.5f, 0.25f })
             {
-                if (Toggle(new Rect(x, y, 60, 32), Mathf.Approximately(speed, sp), sp == 1f ? "1x" : sp + "x", big)) speed = sp;
-                x += 64;
+                if (Toggle(new Rect(x, y, 64, h), Mathf.Approximately(speed, sp), sp == 1f ? "1x" : sp + "x")) speed = sp;
+                x += 70;
+            }
+            if (CartoonUI.Button(new Rect(w - 150, y, 140, h), "Main menu", CartoonUI.Yellow, 16))
+            {
+                if (Application.CanStreamedLevelBeLoaded("MainMenu")) UnityEngine.SceneManagement.SceneManager.LoadScene("MainMenu");
             }
 
-            x = 10; y = 48;
-            if (GUI.Button(new Rect(x, y, 130, 32), enemyColors ? "Team: Enemy" : "Team: Yours", big)) { enemyColors = !enemyColors; dirty = true; }
-            x += 134;
-            if (GUI.Button(new Rect(x, y, 130, 32), facing > 0 ? "Facing: Right" : "Facing: Left", big)) { facing = -facing; dirty = true; }
-            x += 134;
-            if (GUI.Button(new Rect(x, y, 100, 32), "Level " + level, big)) { level = level % 4 + 1; dirty = true; }
-            x += 104;
-            if (GUI.Button(new Rect(x, y, 120, 32), "Redraw (R)", big)) dirty = true;
-            x += 124;
-            if (Toggle(new Rect(x, y, 120, 32), showBoxes, "Hitboxes", big)) showBoxes = !showBoxes;
-            x += 124;
-            if (focus >= 0 && GUI.Button(new Rect(x, y, 120, 32), "Show all", big)) focus = -1;
+            x = 10; y = 56;
+            if (CartoonUI.Button(new Rect(x, y, 140, h), enemyColors ? "Team: Enemy" : "Team: Yours", enemyColors ? CartoonUI.Pink : CartoonUI.Yellow, 16)) { enemyColors = !enemyColors; dirty = true; }
+            x += 146;
+            if (CartoonUI.Button(new Rect(x, y, 140, h), facing > 0 ? "Facing: Right" : "Facing: Left", CartoonUI.Yellow, 16)) { facing = -facing; dirty = true; }
+            x += 146;
+            if (CartoonUI.Button(new Rect(x, y, 104, h), "Level " + level, CartoonUI.Yellow, 16)) { level = level % 4 + 1; dirty = true; }
+            x += 110;
+            if (CartoonUI.Button(new Rect(x, y, 124, h), "Redraw (R)", CartoonUI.Green, 16)) dirty = true;
+            x += 130;
+            if (Toggle(new Rect(x, y, 120, h), showBoxes, "Hitboxes")) showBoxes = !showBoxes;
+            x += 126;
+            if (focus >= 0 && CartoonUI.Button(new Rect(x, y, 120, h), "Show all", CartoonUI.Orange, 16)) focus = -1;
 
-            GUI.Label(new Rect(10, 86, w - 20, 24),
+            GUI.Label(new Rect(10, 102, w - 20, 24),
                       (focus < 0 ? "Click a name to zoom in on that character." : "Zoomed in. Click \"Show all\" to go back.")
-                      + (showBoxes ? "   Hitboxes: green = body, blue = weapon, red = weapon can hurt (strike)" : ""), label);
+                      + (showBoxes ? "   Hitboxes: green = body, blue = weapon, red = weapon can hurt" : ""), label);
 
             var cam = Camera.main;
             if (cam == null) return;
@@ -200,8 +202,8 @@ namespace InklineSiege.Tools
             {
                 if (focus >= 0 && focus != i) continue;
                 var p = cam.WorldToScreenPoint(entries[i].root.position + Vector3.down * 0.12f);
-                var r = new Rect(p.x / s - 80, (Screen.height - p.y) / s, 160, 28);
-                if (GUI.Button(r, entries[i].def.displayName, big)) focus = i;
+                var r = new Rect(p.x / s - 80, (Screen.height - p.y) / s, 160, 32);
+                if (CartoonUI.Button(r, entries[i].def.displayName, CartoonUI.Yellow, 15)) focus = i;
                 if (!showBoxes) continue;
                 var e = entries[i];
                 float size = 1f + (level - 1) * 0.07f, hw = 0.2f * e.def.height;
@@ -211,17 +213,12 @@ namespace InklineSiege.Tools
                 if (!ranged && e.rig.WeaponBox(out var wb)) BoxDraw.World(cam, wb, e.striking ? BoxDraw.WeaponLive : BoxDraw.Weapon, s);
                 string info = ranged ? $"Range {e.def.range:0} (shoots)"
                                      : $"Weapon reach {(e.reach - hw) * 100f:0} · Range {e.def.range:0}" + ((e.reach - hw) * 100f < e.def.range ? "  (walks closer)" : "");
-                GUI.Label(new Rect(r.x - 60, r.yMax + 2, 280, 22), info, new GUIStyle(label) { fontSize = 12 });
+                var small = new GUIStyle(GUI.skin.label) { fontSize = 12, alignment = TextAnchor.MiddleCenter };
+                small.normal.textColor = CartoonUI.Ink;
+                GUI.Label(new Rect(r.x - 60, r.yMax + 4, 280, 22), info, small);
             }
         }
 
-        static bool Toggle(Rect r, bool on, string text, GUIStyle style)
-        {
-            var old = GUI.backgroundColor;
-            if (on) GUI.backgroundColor = new Color(0.55f, 0.85f, 1f);
-            bool clicked = GUI.Button(r, text, style);
-            GUI.backgroundColor = old;
-            return clicked;
-        }
+        static bool Toggle(Rect r, bool on, string text) => CartoonUI.Button(r, text, on ? CartoonUI.Blue : CartoonUI.Grey, 16);
     }
 }

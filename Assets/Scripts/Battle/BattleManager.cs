@@ -28,7 +28,7 @@ namespace InklineSiege.Battle
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void ResetStatics() => instance = null;
+        static void ResetStatics() { instance = null; PendingStart = false; PendingOpponent = null; }
 
         [Header("Game data (drag files from Assets/GameData)")]
         [SerializeField] BattleSettings settings;
@@ -62,6 +62,9 @@ namespace InklineSiege.Battle
         public IReadOnlyList<BotProfile> BotLevels => botLevels;
         /// False while the "choose your opponent" menu is showing.
         public bool Started { get; private set; }
+        /// Set by the main menu (or "Play again"): start right away against PendingOpponent (null = classic waves).
+        public static bool PendingStart;
+        public static BotProfile PendingOpponent;
         static int lastChoice = -2;   // remembered between games in one session (-1 = classic waves)
 
         // Play-through: beat Level N to unlock Level N+1. Saved on this computer.
@@ -118,6 +121,11 @@ namespace InklineSiege.Battle
                 Time.captureDeltaTime = 1f / 30f;
                 ShowDebug = false;
                 StartBattle(BotArena.Smudge);
+            }
+            else if (PendingStart)
+            {
+                lastChoice = PendingOpponent == null ? -1 : botLevels.IndexOf(PendingOpponent);
+                StartBattle(PendingOpponent);
             }
         }
 
@@ -311,7 +319,7 @@ namespace InklineSiege.Battle
 
         // ---------- UI (simple placeholder, drawn with IMGUI) ----------
 
-        GUIStyle label, big, button, small, debugStyle;
+        GUIStyle label, small, debugStyle;
         const float BarHeight = 130f;
 
         /// True when the mouse is over the bottom button bar (so the tower aim ignores the click).
@@ -325,122 +333,128 @@ namespace InklineSiege.Battle
             float W = Screen.width / s, H = 1080f;
             if (label == null)
             {
-                label = new GUIStyle(GUI.skin.label) { fontSize = 26, fontStyle = FontStyle.Bold };
-                label.normal.textColor = new Color(0.1f, 0.1f, 0.1f);
-                small = new GUIStyle(label) { fontSize = 20, fontStyle = FontStyle.Normal };
-                big = new GUIStyle(label) { fontSize = 72, alignment = TextAnchor.MiddleCenter };
-                button = new GUIStyle(GUI.skin.button) { fontSize = 20, wordWrap = true };
+                label = CartoonUI.Text(30, CartoonUI.Ink, TextAnchor.UpperLeft, false);
+                small = new GUIStyle(GUI.skin.label) { fontSize = 20 };
+                small.normal.textColor = new Color(0.15f, 0.15f, 0.15f);
                 debugStyle = new GUIStyle(GUI.skin.box) { fontSize = 13, alignment = TextAnchor.UpperLeft, wordWrap = false };
                 debugStyle.normal.textColor = Color.white;
             }
 
-            if (!Started) { DrawOpponentPicker(W); return; }
+            if (!Started)
+            {
+                int pick = LevelSelect.Draw(W, botLevels, lastChoice, true, out bool back);
+                if (back) GoToMenu();
+                else if (pick == LevelSelect.Classic) { lastChoice = -1; StartBattle(null); }
+                else if (pick >= 0) { lastChoice = pick; StartBattle(botLevels[pick]); }
+                return;
+            }
             if (ShowDebug) DrawDebugOverlay(s);
             FloatingText.Draw(Camera.main, s);
 
-            // Top: castle health, Ink, army, time, minimap.
-            GUI.Label(new Rect(20, 12, 600, 36), $"Your castle  {Mathf.CeilToInt(PlayerCastle.hp)} / {PlayerCastle.maxHp}", label);
-            GUI.Label(new Rect(W - 620, 12, 600, 36), $"Enemy castle  {Mathf.CeilToInt(EnemyCastle.hp)} / {EnemyCastle.maxHp}", new GUIStyle(label) { alignment = TextAnchor.UpperRight });
-            GUI.Label(new Rect(W - 820, 50, 800, 36), Opponent != null ? $"Bot: Level {Opponent.level} {Opponent.displayName}   (ink {EnemyEco.ink:0})" : "Classic waves",
+            // Top: castle health, Ink, army, time, minimap, menu.
+            GUI.Label(new Rect(20, 10, 700, 40), $"Your castle  {Mathf.CeilToInt(PlayerCastle.hp)} / {PlayerCastle.maxHp}", label);
+            GUI.Label(new Rect(W - 720, 10, 700, 40), $"Enemy castle  {Mathf.CeilToInt(EnemyCastle.hp)} / {EnemyCastle.maxHp}",
+                      CartoonUI.Text(30, CartoonUI.Ink, TextAnchor.UpperRight, false));
+            GUI.Label(new Rect(W - 820, 52, 800, 36), Opponent != null ? $"Bot: Level {Opponent.level} {Opponent.displayName}   (ink {EnemyEco.ink:0})" : "Classic waves",
                       new GUIStyle(small) { alignment = TextAnchor.UpperRight });
-            GUI.Label(new Rect(20, 50, 800, 36), $"Ink  {Mathf.FloorToInt(ink)} / {InkCap}   (+{InkRate}/s)      Army  {population} / {settings.popCap}", label);
-            string stageName = stage != null ? stage.displayName : "No stage";
-            GUI.Label(new Rect(20, 86, 1400, 30), $"{stageName}  ·  {Mathf.FloorToInt(BattleTime / 60)}:{Mathf.FloorToInt(BattleTime % 60):00}  ·  drag = aim tower, T = tower on/off  ·  Shift+number = send for ENEMY  ·  F1 = debug info", small);
+            GUI.Label(new Rect(20, 50, 900, 40), $"Ink  {Mathf.FloorToInt(ink)} / {InkCap}   (+{InkRate}/s)     Army  {population} / {settings.popCap}", label);
+            GUI.Label(new Rect(20, 90, 1400, 30), $"{Mathf.FloorToInt(BattleTime / 60)}:{Mathf.FloorToInt(BattleTime % 60):00}  ·  drag = aim tower, T = tower on/off  ·  Shift+number = send for ENEMY  ·  F1 = debug info", small);
             DrawMinimap(new Rect(W / 2 - 300, 16, 600, 26));
+            if (!IsOver && CartoonUI.Button(new Rect(W / 2 + 320, 8, 120, 50), "Menu", CartoonUI.Grey, 22)) GoToMenu();
 
-            // Bottom: spawn buttons.
-            GUI.Box(new Rect(0, H - BarHeight, W, BarHeight), GUIContent.none);
+            // Bottom: a paper strip with the spawn buttons.
+            CartoonUI.Panel(new Rect(-30, H - BarHeight, W + 60, BarHeight + 40));
+            float bh = BarHeight - 30;
             for (int i = 0; i < slots.Count; i++)
             {
                 var d = slots[i];
-                var r = new Rect(16 + i * 150, H - BarHeight + 12, 142, BarHeight - 24);
-                GUI.enabled = CanSpawn(i);
-                if (GUI.Button(r, $"[{i + 1}] {d.displayName}\n{d.inkCost} ink", button)) TrySpawn(i);
-                GUI.enabled = true;
+                var r = new Rect(16 + i * 152, H - BarHeight + 14, 142, bh);
+                if (CartoonUI.Button(r, $"{i + 1}  {d.displayName}\n<size=18>{d.inkCost} ink</size>", CartoonUI.Yellow, 19, CanSpawn(i))) TrySpawn(i);
                 float left = PlayerEco.Ready(d) - Time.time;
-                if (left > 0 && d.spawnCooldown > 0)
-                {
-                    float frac = Mathf.Clamp01(left / d.spawnCooldown);
-                    GUI.Box(new Rect(r.x, r.y + r.height * (1 - frac), r.width, r.height * frac), GUIContent.none);
-                }
+                if (left > 0 && d.spawnCooldown > 0) CartoonUI.Shade(r, Mathf.Clamp01(left / d.spawnCooldown));
             }
 
-            // Bottom right: tower toggle + ammo, Ink Well upgrade, speed toggle, debug toggle.
+            // Bottom right: tower toggle + ammo, Ink Well upgrade, speed, debug.
             if (Launcher != null)
             {
-                var tr = new Rect(W - 700, H - BarHeight + 12, 220, BarHeight - 24);
-                string state = Launcher.IsOn ? "ON" : Launcher.Ammo < Launcher.MaxAmmo ? (Launcher.Recharging ? "EMPTY - charging" : "OFF - charging") : "OFF";
-                if (GUI.Button(tr, $"[T] Tower: {state}\nAmmo {Mathf.FloorToInt(Launcher.Ammo)} / {Launcher.MaxAmmo}", button)) Launcher.Toggle();
+                var tr = new Rect(W - 720, H - BarHeight + 14, 230, bh);
+                string state = Launcher.IsOn ? "ON" : Launcher.Ammo < Launcher.MaxAmmo ? (Launcher.Recharging ? "EMPTY" : "charging") : "OFF";
+                if (CartoonUI.Button(tr, $"Tower: {state}\n<size=17>T  ·  ammo {Mathf.FloorToInt(Launcher.Ammo)} / {Launcher.MaxAmmo}</size>",
+                                     Launcher.IsOn ? CartoonUI.Blue : CartoonUI.Orange, 24)) Launcher.Toggle();
                 var old = GUI.color;
-                GUI.color = Launcher.IsOn ? new Color(0.2f, 0.45f, 0.95f) : new Color(0.95f, 0.55f, 0.15f);
-                GUI.DrawTexture(new Rect(tr.x + 10, tr.yMax - 16, (tr.width - 20) * Mathf.Clamp01(Launcher.Ammo / Launcher.MaxAmmo), 8), Texture2D.whiteTexture);
+                GUI.color = Launcher.IsOn ? new Color(0.15f, 0.35f, 0.9f) : new Color(0.85f, 0.4f, 0.05f);
+                GUI.DrawTexture(new Rect(tr.x + 18, tr.yMax - 20, (tr.width - 36) * Mathf.Clamp01(Launcher.Ammo / Launcher.MaxAmmo), 8), Texture2D.whiteTexture);
                 GUI.color = old;
             }
             var costs = settings.inkWellCosts;
-            var wr = new Rect(W - 470, H - BarHeight + 12, 200, BarHeight - 24);
+            var wr = new Rect(W - 478, H - BarHeight + 14, 210, bh);
             if (inkWellLevel < costs.Length)
             {
-                GUI.enabled = !IsOver && ink >= costs[inkWellLevel];
-                if (GUI.Button(wr, $"[U] Ink Well {inkWellLevel + 1}\nUpgrade: {costs[inkWellLevel]} ink", button)) TryUpgradeInkWell();
-                GUI.enabled = true;
+                if (CartoonUI.Button(wr, $"Ink Well {inkWellLevel + 1}\n<size=17>U  ·  upgrade {costs[inkWellLevel]} ink</size>", CartoonUI.Green, 24,
+                                     !IsOver && ink >= costs[inkWellLevel])) TryUpgradeInkWell();
             }
-            else GUI.Button(wr, "Ink Well MAX", button);
-            if (GUI.Button(new Rect(W - 260, H - BarHeight + 12, 120, BarHeight - 24), fast ? "Speed 2x" : "Speed 1x", button)) fast = !fast;
-            if (GUI.Button(new Rect(W - 130, H - BarHeight + 12, 114, BarHeight - 24), ShowDebug ? "[F1]\nDebug ON" : "[F1]\nDebug OFF", button)) ShowDebug = !ShowDebug;
+            else CartoonUI.Button(wr, "Ink Well MAX", CartoonUI.Green, 24, false);
+            if (CartoonUI.Button(new Rect(W - 256, H - BarHeight + 14, 120, bh), fast ? "Speed\n2x" : "Speed\n1x", CartoonUI.Purple, 24)) fast = !fast;
+            if (CartoonUI.Button(new Rect(W - 128, H - BarHeight + 14, 112, bh), ShowDebug ? "Debug\n<size=17>F1 · on</size>" : "Debug\n<size=17>F1 · off</size>",
+                                 CartoonUI.Grey, 22)) ShowDebug = !ShowDebug;
 
-            if (IsOver)
+            if (IsOver) DrawGameOver(W);
+        }
+
+        void DrawGameOver(float W)
+        {
+            bool won = result == Result.Won;
+            var panel = new Rect(W / 2 - 430, 170, 860, 640);
+            CartoonUI.Panel(panel);
+            CartoonUI.Title(new Rect(panel.x, panel.y + 25, panel.width, 120), won ? "VICTORY!" : "CASTLE LOST...", 96,
+                            won ? CartoonUI.Yellow : CartoonUI.Red);
+            var text = CartoonUI.Text(28, CartoonUI.Ink);
+            GUI.Label(new Rect(panel.x, panel.y + 160, panel.width, 40), $"Time {Mathf.FloorToInt(BattleTime / 60)}:{Mathf.FloorToInt(BattleTime % 60):00}", text);
+            var line = new GUIStyle(small) { alignment = TextAnchor.MiddleCenter, fontSize = 22 };
+            for (int i = 0; i < Log.Highlights.Count; i++)
+                GUI.Label(new Rect(panel.x, panel.y + 210 + i * 34, panel.width, 34), Log.Highlights[i], line);
+            if (Log.SavedPath != null)
+                GUI.Label(new Rect(panel.x, panel.y + 285, panel.width, 30), "Game log saved: GameLogs/" + System.IO.Path.GetFileName(Log.SavedPath),
+                          new GUIStyle(line) { fontSize = 17 });
+            if (unlockMessage != null)
+                CartoonUI.Title(new Rect(panel.x, panel.y + 325, panel.width, 60), unlockMessage, 42, CartoonUI.Orange);
+
+            float y = panel.y + 420;
+            var next = won && Opponent != null ? NextLevel() : null;
+            if (next != null)
             {
-                GUI.Box(new Rect(W / 2 - 400, 300, 800, 360), GUIContent.none);
-                GUI.Box(new Rect(W / 2 - 400, 300, 800, 360), GUIContent.none);
-                var bs = new GUIStyle(big);
-                bs.normal.textColor = result == Result.Won ? new Color(0.1f, 0.5f, 0.2f) : new Color(0.7f, 0.1f, 0.1f);
-                GUI.Label(new Rect(W / 2 - 400, 330, 800, 120), result == Result.Won ? "VICTORY!" : "Castle lost...", bs);
-                var ws = new GUIStyle(label) { alignment = TextAnchor.MiddleCenter };
-                ws.normal.textColor = Color.white;
-                GUI.Label(new Rect(W / 2 - 400, 440, 800, 40), $"Time {Mathf.FloorToInt(BattleTime / 60)}:{Mathf.FloorToInt(BattleTime % 60):00}", ws);
-                var hs = new GUIStyle(small) { alignment = TextAnchor.MiddleCenter };
-                hs.normal.textColor = Color.white;
-                for (int i = 0; i < Log.Highlights.Count; i++)
-                    GUI.Label(new Rect(W / 2 - 400, 485 + i * 30, 800, 30), Log.Highlights[i], hs);
-                if (unlockMessage != null)
-                {
-                    var us = new GUIStyle(label) { alignment = TextAnchor.MiddleCenter, fontSize = 34 };
-                    us.normal.textColor = new Color(1f, 0.8f, 0.2f);
-                    GUI.Label(new Rect(W / 2 - 400, 655, 800, 50), unlockMessage, us);
-                }
-                if (Log.SavedPath != null)
-                    GUI.Label(new Rect(W / 2 - 400, 550, 800, 30), "Game log saved: GameLogs/" + System.IO.Path.GetFileName(Log.SavedPath), hs);
-                if (GUI.Button(new Rect(W / 2 - 150, 590, 300, 60), "Play again", button))
-                    SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+                if (CartoonUI.Button(new Rect(W / 2 - 390, y, 250, 110), $"Next level\n<size=20>Level {next.level}</size>", CartoonUI.Yellow, 32)) Restart(next);
+                if (CartoonUI.Button(new Rect(W / 2 - 125, y, 250, 110), "Play again", CartoonUI.Green, 32)) Restart(Opponent);
+                if (CartoonUI.Button(new Rect(W / 2 + 140, y, 250, 110), "Main menu", CartoonUI.Blue, 32)) GoToMenu();
+            }
+            else
+            {
+                if (CartoonUI.Button(new Rect(W / 2 - 300, y, 280, 110), "Play again", CartoonUI.Green, 34)) Restart(Opponent);
+                if (CartoonUI.Button(new Rect(W / 2 + 20, y, 280, 110), "Main menu", CartoonUI.Blue, 34)) GoToMenu();
             }
         }
 
-        void DrawOpponentPicker(float W)
+        BotProfile NextLevel()
         {
-            GUI.Box(new Rect(W / 2 - 380, 160, 760, 760), GUIContent.none);
-            GUI.Box(new Rect(W / 2 - 380, 160, 760, 760), GUIContent.none);
-            var title = new GUIStyle(big) { fontSize = 52 };
-            title.normal.textColor = Color.white;
-            GUI.Label(new Rect(W / 2 - 380, 180, 760, 80), "Choose your opponent", title);
-            float y = 290;
-            for (int i = 0; i < botLevels.Count; i++)
-            {
-                var b = botLevels[i];
-                if (b == null) continue;
-                bool locked = b.level > UnlockedLevel;
-                string text = locked ? $"Level {b.level}  -  locked (beat Level {b.level - 1})" : $"Level {b.level}  -  {b.displayName}";
-                if (lastChoice == i) text = "> " + text + " <";
-                GUI.enabled = !locked;
-                if (GUI.Button(new Rect(W / 2 - 300, y, 600, 80), text, button)) { lastChoice = i; StartBattle(b); }
-                GUI.enabled = true;
-                y += 95;
-            }
-            string classic = "Classic waves (scripted, no ink)";
-            if (lastChoice == -1) classic = "> " + classic + " <";
-            if (GUI.Button(new Rect(W / 2 - 300, y + 10, 600, 70), classic, button)) { lastChoice = -1; StartBattle(null); }
-            // Small testing helpers.
-            if (GUI.Button(new Rect(W / 2 - 300, y + 95, 290, 40), "Unlock all (testing)", new GUIStyle(button) { fontSize = 16 })) UnlockedLevel = 5;
-            if (GUI.Button(new Rect(W / 2 + 10, y + 95, 290, 40), "Reset progress", new GUIStyle(button) { fontSize = 16 })) UnlockedLevel = 1;
+            foreach (var b in botLevels)
+                if (b != null && b.level == Opponent.level + 1 && b.level <= UnlockedLevel) return b;
+            return null;
+        }
+
+        /// Reloads the battle and starts it right away against this opponent (null = classic waves).
+        void Restart(BotProfile opponent)
+        {
+            PendingStart = true;
+            PendingOpponent = opponent;
+            SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        }
+
+        void GoToMenu()
+        {
+            PendingStart = false;
+            Time.timeScale = 1f;
+            if (Application.CanStreamedLevelBeLoaded("MainMenu")) SceneManager.LoadScene("MainMenu");
+            else Debug.LogWarning("MainMenu scene is not in the build list.");
         }
 
         /// Shows each unit's level, HP, XP and damage ledger above its head (F1 to hide).
